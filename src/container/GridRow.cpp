@@ -1,4 +1,4 @@
-// Copyright 2014-2024 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -14,11 +14,34 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+#include "../render/Compositor.h"
+#include "../render/RasterizerState.h"
 #include <grvl/Manager.h>
 #include <grvl/component/Button.h>
 #include <grvl/container/GridRow.h>
 
 namespace grvl {
+
+    GridRow::GridRow()
+        : Container()
+        , ElementWidth(0)
+        , ignoreTouchModificator(false)
+    {
+    }
+
+    GridRow::GridRow(int32_t x, int32_t y, int32_t width, int32_t height)
+        : Container(x, y, width, height)
+        , ElementWidth(0)
+        , ignoreTouchModificator(false)
+    {
+    }
+
+    GridRow::GridRow(const GridRow& other)
+        : Container(other)
+        , ElementWidth { other.ElementWidth }
+        , HorizontalOffset { other.HorizontalOffset }
+    {
+    }
 
     GridRow& GridRow::operator=(const GridRow& other)
     {
@@ -36,6 +59,8 @@ namespace grvl {
 
         return *this;
     }
+
+    GridRow::~GridRow() = default;
 
     Component* GridRow::Clone() const
     {
@@ -75,7 +100,7 @@ namespace grvl {
         ReorderElements();
     }
 
-    void GridRow::Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY)
+    void GridRow::Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
     {
         if(!Visible || Width <= 0 || Height <= 0) {
             return;
@@ -84,15 +109,26 @@ namespace grvl {
         int32_t RenderX = ParentRenderX + X;
         int32_t RenderY = ParentRenderY + Y;
 
-        painter.PushDrawingBound(RenderX, RenderY, RenderX + Width, RenderY + Height);
+        compositor.EnqueueDrawingBound({ RenderX, RenderY, RenderX + Width, RenderY + Height });
 
-        painter.FillRectangle(RenderX, RenderY, Width, Height, BackgroundColor);
-
-        for(uint32_t i = 0; i < Elements.size(); i++) {
-            Elements[i]->Draw(painter, RenderX, RenderY);
+        if((BackgroundColor & 0xFF000000U) != 0) {
+            if(backgroundState == nullptr) {
+                backgroundState = compositor.CreateState(RenderX, RenderY, Width, Height, BackgroundColor);
+            }
+            backgroundState->SetPosition(RenderX, RenderY);
+            compositor.Enqueue(*backgroundState);
         }
 
-        painter.PopDrawingBound();
+        for(uint32_t i = 0; i < Elements.size(); i++) {
+            Elements[i]->Draw(compositor, RenderX, RenderY);
+        }
+
+        compositor.EnqueueDrawingBoundPop();
+    }
+
+    void GridRow::Redraw(Painter& rasterizer, int32_t x, int32_t y)
+    {
+        Log(ERROR, "GridRow::Redraw is not implemented. You probably wanted to use ::Draw instead.");
     }
 
     void GridRow::SetElementWidth(int32_t elementWidth)

@@ -59,19 +59,9 @@ namespace grvl {
     class ListView : public VerticalScrollView {
     public:
         static constexpr const char* name = "ListView";
-        ListView()
-            : VerticalScrollView()
-        {
-            SplitLineColor = COLOR_ARGB8888_BLACK;
-            overscrollBarEnabled = true;
-        }
-
-        ListView(int32_t x, int32_t y, int32_t width, int32_t height)
-            : VerticalScrollView(x, y, width, height)
-        {
-            SplitLineColor = COLOR_ARGB8888_BLACK;
-            overscrollBarEnabled = true;
-        }
+        ListView();
+        ListView(int32_t x, int32_t y, int32_t width, int32_t height);
+        ~ListView();
 
         void AddElement(Component* component) override;
         void RemoveElement(const char* elementId) override;

@@ -1,4 +1,4 @@
-// Copyright 2014-2024 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -14,6 +14,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+#include "../render/Compositor.h"
+#include "../render/RasterizerState.h"
 #include <cstdint>
 #include <grvl/JSEngine.h>
 #include <grvl/JSObjectBuilder.h>
@@ -24,6 +26,34 @@
 
 namespace grvl {
 
+    Button::Button()
+        : AbstractButton()
+        , IcoColor(COLOR_ARGB8888_BLACK)
+        , ActiveIcoColor(COLOR_ARGB8888_BLACK)
+        , TextTopOffset(0)
+        , IcoChar(-1)
+        , IcoFont(nullptr)
+        , imageCentered(false)
+    {
+        BackgroundColor = COLOR_ARGB8888_LIGHTGRAY;
+    }
+
+    Button::Button(int32_t x, int32_t y, int32_t width, int32_t height)
+        : AbstractButton(x, y, width, height)
+        , IcoColor(COLOR_ARGB8888_BLACK)
+        , ActiveIcoColor(COLOR_ARGB8888_BLACK)
+        , TextTopOffset(0)
+        , IcoChar(-1)
+        , IcoFont(nullptr)
+        , imageCentered(false)
+    {
+        BackgroundColor = COLOR_ARGB8888_LIGHTGRAY;
+    }
+
+    Button::Button(const Button& other) = default;
+    Button& Button::operator=(const Button& other) = default;
+    Button::~Button() = default;
+
     Component* Button::Clone() const
     {
         return new Button(*this);
@@ -32,11 +62,13 @@ namespace grvl {
     void Button::SetIcoFont(Font* font)
     {
         IcoFont = font;
+        InvalidateState();
     }
 
     void Button::ClearIcoFont()
     {
         IcoFont = NULL;
+        InvalidateState();
     }
 
     Font* Button::GetIcoFont()
@@ -67,11 +99,13 @@ namespace grvl {
     void Button::SetIcoChar(int16_t textIco)
     {
         IcoChar = textIco;
+        InvalidateState();
     }
 
     void Button::ClearIcoChar()
     {
         IcoChar = -1;
+        InvalidateState();
     }
 
     void Button::InitFromXML(XmlElement xml)
@@ -127,27 +161,41 @@ namespace grvl {
         return result;
     }
 
-    void Button::Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY)
+    void Button::Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
     {
+        if(!Visible) {
+            return;
+        }
+
+        // TODO: there must be a better way to detect layout changes.
+        const ButtonContentLayout prevLayout = layout;
+        CalculateContentLayout();
+        if(rastState == nullptr || prevLayout != layout) {
+            rastState = compositor.CreateState(ParentRenderX + X, ParentRenderY + Y, Width, Height, Format::ARGB8888);
+            Redraw(rastState->GetRasterizer(), 0, 0);
+        }
+
+        rastState->SetPosition(ParentRenderX + X, ParentRenderY + Y);
+        compositor.Enqueue(*rastState);
+    }
+
+    void Button::Redraw(Painter& rasterizer, int32_t x, int32_t y)
+    {
+        rasterizer.PushDrawingBound(x, y, x + Width, y + Height);
+
         if(!Visible || Width <= 0 || Height <= 0) {
             return;
         }
 
-        int32_t RenderX = ParentRenderX + X;
-        int32_t RenderY = ParentRenderY + Y;
-
-        // Consider calling this only when layout changes
         CalculateContentLayout();
 
-        painter.PushDrawingBound(RenderX, RenderY, RenderX + Width, RenderY + Height);
+        DrawBackgroundItems(rasterizer, x, y, Width, Height);
+        DrawText(rasterizer, x, y, Width, Height);
 
-        DrawBackgroundItems(painter, RenderX, RenderY, Width, Height);
-        DrawText(painter, RenderX, RenderY, Width, Height);
-
-        painter.PopDrawingBound();
+        rasterizer.PopDrawingBound();
     }
 
-    void Button::DrawBackgroundItems(Painter& painter, int32_t RenderX, int32_t RenderY, int32_t RenderWidth, int32_t RenderHeight)
+    void Button::DrawBackgroundItems(Painter& rasterizer, int32_t RenderX, int32_t RenderY, int32_t RenderWidth, int32_t RenderHeight)
     {
         uint32_t TempBackgroundColor = COLOR_ARGB8888_TRANSPARENT;
         uint32_t TempIcoColor = COLOR_ARGB8888_TRANSPARENT;
@@ -165,13 +213,13 @@ namespace grvl {
 
         if(TempBackgroundColor > 0 && TempBackgroundColor & 0xFF000000) {
             if(BorderArcRadius > 0 && BorderType == BorderTypeBits::BOX) {
-                painter.FillRoundRectangle(RenderX, RenderY, RenderWidth, RenderHeight, TempBackgroundColor, BorderArcRadius);
+                rasterizer.FillRoundRectangle(RenderX, RenderY, RenderWidth, RenderHeight, TempBackgroundColor, BorderArcRadius);
             } else {
-                painter.FillRectangle(RenderX, RenderY, RenderWidth, RenderHeight, TempBackgroundColor);
+                rasterizer.FillRectangle(RenderX, RenderY, RenderWidth, RenderHeight, TempBackgroundColor);
             }
         }
 
-        DrawBorderIfNecessary(painter, RenderX, RenderY, RenderWidth, RenderHeight);
+        DrawBorderIfNecessary(rasterizer, RenderX, RenderY, RenderWidth, RenderHeight);
 
         if(layout.hasImage) {
             const int32_t oldImageX = ButtonImage.GetX();
@@ -180,7 +228,7 @@ namespace grvl {
             if(ContentLayoutMode == ButtonContentLayoutMode::Inline) {
                 ButtonImage.SetPosition(layout.imageX, layout.imageY);
             }
-            ButtonImage.Draw(painter, RenderX, RenderY);
+            ButtonImage.Redraw(rasterizer, RenderX, RenderY);
             if(ContentLayoutMode == ButtonContentLayoutMode::Inline) {
                 ButtonImage.SetPosition(oldImageX, oldImageY);
             }
@@ -222,21 +270,25 @@ namespace grvl {
     void Button::SetTextColor(uint32_t color)
     {
         TextColor = color;
+        InvalidateState();
     }
 
     void Button::SetActiveTextColor(uint32_t color)
     {
         ActiveTextColor = color;
+        InvalidateState();
     }
 
     void Button::SetImagePosition(int32_t x, int32_t y)
     {
         ButtonImage.SetPosition(x, y);
+        InvalidateState();
     }
 
     void Button::SetTextTopOffset(int32_t value)
     {
         TextTopOffset = value;
+        InvalidateState();
     }
 
     uint32_t Button::GetTextColor()
@@ -257,11 +309,13 @@ namespace grvl {
     void Button::SetIcoColor(uint32_t color)
     {
         IcoColor = color;
+        InvalidateState();
     }
 
     void Button::SetActiveIcoColor(uint32_t color)
     {
         ActiveIcoColor = color;
+        InvalidateState();
     }
 
     uint32_t Button::GetIcoColor() const
@@ -277,6 +331,7 @@ namespace grvl {
     void Button::SetImageCentered(bool isCentered)
     {
         imageCentered = isCentered;
+        InvalidateState();
     }
 
     void Button::SetSize(int32_t width, int32_t height)
@@ -284,27 +339,32 @@ namespace grvl {
         if(Width != width || Height != height) {
             Width = width;
             Height = height;
+            InvalidateState();
         }
     }
 
     void Button::SetContentAlignment(HorizontalAlignment alignment)
     {
         ContentAlignment = alignment;
+        InvalidateState();
     }
 
     void Button::SetContentLayoutMode(ButtonContentLayoutMode mode)
     {
         ContentLayoutMode = mode;
+        InvalidateState();
     }
 
     void Button::SetImageTextGap(int32_t gap)
     {
         ImageTextGap = gap;
+        InvalidateState();
     }
 
     void Button::SetHorizontalPadding(int32_t padding)
     {
         HorizontalPadding = padding;
+        InvalidateState();
     }
 
     void Button::PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder)

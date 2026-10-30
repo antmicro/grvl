@@ -89,7 +89,8 @@ namespace grvl {
 
         static CircleProgressBar* BuildFromXML(XmlElement xml);
 
-        void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Redraw(Painter& rasterizer, int32_t x, int32_t y) override;
 
     private:
         int32_t Radius;

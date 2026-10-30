@@ -17,10 +17,13 @@
 #ifndef GRVL_PANEL_H_
 #define GRVL_PANEL_H_
 
+#include <grvl/Misc.h>
 #include <grvl/container/Container.h>
 
 namespace grvl {
     class Manager;
+    class RasterizerState;
+    class Compositor;
 
     /// Represents panel widget.
     ///
@@ -49,21 +52,26 @@ namespace grvl {
 
     public:
         static constexpr const char* name = "Panel";
-        Panel() = default;
-
-        Panel(int32_t x, int32_t y, int32_t width, int32_t height)
-            : Container(x, y, width, height)
-        {
-        }
-
-        Panel(const Panel& other) = default;
-        Panel& operator=(const Panel& other) = default;
+        Panel();
+        Panel(int32_t x, int32_t y, int32_t width, int32_t height);
+        Panel(const Panel& other);
+        Panel& operator=(const Panel& other);
+        ~Panel();
 
         Component* Clone() const override;
 
         static Panel* BuildFromXML(XmlElement xml);
 
-        void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Redraw(Painter& painter, int32_t x, int32_t y) override;
+
+    protected:
+        void InvalidateState() override;
+
+    private:
+        DelOnCopy<RasterizerState> bgRastState;
+
+        void DrawBackground(Compositor& compositor, int32_t x, int32_t y);
     };
 
 } /* namespace grvl */

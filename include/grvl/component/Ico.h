@@ -18,10 +18,13 @@
 #define GRVL_ICO_H_
 
 #include <grvl/Font.h>
+#include <grvl/Misc.h>
 #include <grvl/Painter.h>
 #include <grvl/component/Component.h>
 
 namespace grvl {
+    class RasterizerState;
+    class Compositor;
 
     /// Represents single-character icon.
     class Ico : public Component {
@@ -30,24 +33,25 @@ namespace grvl {
         Font* IcoFont { nullptr };
 
     public:
-        Ico() = default;
-
-        Ico(uint32_t width, uint32_t height, int32_t charCode, Font* IcoFont)
-            : Component(0, 0, width, height)
-            , IcoChar(charCode)
-            , IcoFont(IcoFont)
-        {
-        }
+        Ico();
+        Ico(uint32_t width, uint32_t height, int32_t charCode, Font* IcoFont);
         Ico(int32_t charCode, Font* IcoFont);
+        ~Ico();
 
         int32_t GetIcoChar() const;
         void SetIcoChar(int32_t icoChar);
         Font* GetIcoFont() const;
         void SetIcoFont(Font* icoFont);
 
-        void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Redraw(Painter& painter, int32_t x, int32_t y) override;
+
+    protected:
+        void InvalidateState() override;
 
     private:
+        DelOnCopy<RasterizerState> rastState;
+
         void AdjustSize();
     };
 

@@ -27,6 +27,7 @@
 
 namespace grvl {
     class Manager;
+    class RasterizerState;
 
     /// Widget displaying an image.
     ///
@@ -43,18 +44,10 @@ namespace grvl {
     class Image : public Component {
     public:
         static constexpr const char* name = "Image";
-        Image()
-            : Component()
-            , ActiveFrame(0)
-            , Delegate(nullptr)
-            , AnimationEnabled(true)
-            , AnimationLoop(true)
-            , LastFrameChange(std::chrono::steady_clock::now())
-        {
-        }
-
-        Image(const Image& other) = default;
-        Image& operator=(const Image& other) = default;
+        Image();
+        Image(const Image& other);
+        Image& operator=(const Image& other);
+        virtual ~Image() override;
         Component* Clone() const override;
 
         void SetActiveFrame(uint32_t activeFrame);
@@ -125,11 +118,13 @@ namespace grvl {
 
         static Image* BuildFromXML(XmlElement xml);
 
-        void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Redraw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
 
     private:
         uint32_t ActiveFrame;
         std::shared_ptr<ImageDelegate> Delegate;
+        std::unique_ptr<RasterizerState> rastState;
 
         bool AnimationEnabled;
         bool AnimationLoop;

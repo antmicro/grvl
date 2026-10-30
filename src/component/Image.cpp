@@ -1,4 +1,4 @@
-// Copyright 2014-2024 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -14,12 +14,53 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+#include "../render/Compositor.h"
+#include "../render/RasterizerState.h" // IWYU pragma: keep
 #include <grvl/JSEngine.h>
 #include <grvl/Manager.h>
 #include <grvl/Painter.h>
 #include <grvl/component/Image.h>
 
 namespace grvl {
+    Image::Image()
+        : Component()
+        , ActiveFrame(0)
+        , Delegate(nullptr)
+        , AnimationEnabled(true)
+        , AnimationLoop(true)
+        , LastFrameChange(std::chrono::steady_clock::now())
+    {
+    }
+
+    Image::Image(const Image& other)
+        : ActiveFrame(other.ActiveFrame)
+        , Delegate(other.Delegate)
+        , rastState(nullptr)
+        , AnimationEnabled(other.AnimationEnabled)
+        , AnimationLoop(other.AnimationLoop)
+        , LastFrameChange(other.LastFrameChange)
+    {
+    }
+
+    Image& Image::operator=(const Image& other)
+    {
+        if(this == &other) {
+            return *this;
+        }
+
+        Component::operator=(other);
+        ActiveFrame = other.ActiveFrame;
+        Delegate = other.Delegate;
+        rastState = nullptr;
+        AnimationEnabled = other.AnimationEnabled;
+        AnimationLoop = other.AnimationLoop;
+        LastFrameChange = other.LastFrameChange;
+
+        return *this;
+    }
+
+    Image::~Image() = default;
+
     Component* Image::Clone() const
     {
         return new Image(*this);
@@ -113,7 +154,7 @@ namespace grvl {
         return result;
     }
 
-    void Image::Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY)
+    void Image::Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
     {
         if(!Visible)
             return;
@@ -133,12 +174,34 @@ namespace grvl {
         int32_t RenderX = ParentRenderX + X;
         int32_t RenderY = ParentRenderY + Y;
 
+        rastState = compositor.CreateState(RenderX, RenderY, *content, ActiveFrame);
+        compositor.Enqueue(*rastState);
+
         updateAnimation();
         if(IsAnimationEnabled()) {
-            painter.RequestNextFrame();
+            compositor.InhibitInactivityThrottling();
+        }
+    }
+
+    void Image::Redraw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY)
+    {
+        if(!Visible) {
+            return;
         }
 
-        painter.DrawImage(RenderX, RenderY, content, ActiveFrame);
+        const ImageContent* content = GetContent();
+        if(content == nullptr) {
+            return;
+        }
+
+        SetSize(content->GetWidth(), content->GetHeight());
+        if(GetWidth() == 0 || GetHeight() == 0) {
+            return;
+        }
+
+        painter.DrawImage(ParentRenderX + X, ParentRenderY + Y, content, ActiveFrame);
+
+        updateAnimation();
     }
 
     bool Image::IsEmpty() const

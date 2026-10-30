@@ -1,4 +1,4 @@
-// Copyright 2014-2025 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -14,15 +14,24 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+#include "../render/Compositor.h"
+#include "../render/RasterizerState.h"
 #include <grvl/Manager.h>
 #include <grvl/component/Graph.h>
 
 #include <cassert>
 #include <cmath>
-#include <iomanip>
-#include <sstream>
 
 namespace grvl {
+
+    Graph::Graph() = default;
+
+    Graph::Graph(int32_t x, int32_t y, int32_t width, int32_t height)
+        : Component { x, y, width, height }
+    {
+    }
+
+    Graph::~Graph() = default;
 
     Graph* Graph::BuildFromXML(XmlElement xml)
     {
@@ -66,6 +75,7 @@ namespace grvl {
     void Graph::SetHorizontalPadding(uint32_t horizontalPadding)
     {
         HorizontalPadding = horizontalPadding;
+        InvalidateState();
     }
 
     void Graph::SetVerticalPadding(uint32_t verticalPadding)
@@ -77,26 +87,43 @@ namespace grvl {
     void Graph::SetTopPadding(uint32_t topPadding)
     {
         TopPadding = topPadding;
+        InvalidateState();
     }
 
     void Graph::SetBottomPadding(uint32_t bottomPadding)
     {
         BottomPadding = bottomPadding;
+        InvalidateState();
     }
 
     void Graph::SetTextVerticalOffset(uint32_t textVerticalOffset)
     {
         TextVerticalOffset = textVerticalOffset;
+        InvalidateState();
     }
 
     void Graph::SetTextColor(uint32_t textColor)
     {
         TextColor = textColor;
+        InvalidateState();
     }
 
     void Graph::SetTextFont(Font* font)
     {
         TextFont = font;
+        InvalidateState();
+    }
+
+    void Graph::SetStartingGradientColor(uint32_t startingGradientColor)
+    {
+        GradientStartColor = startingGradientColor;
+        InvalidateState();
+    }
+
+    void Graph::SetEndingGradientColor(uint32_t endingGradientColor)
+    {
+        GradientEndColor = endingGradientColor;
+        InvalidateState();
     }
 
     void Graph::AddData(float value)
@@ -106,6 +133,8 @@ namespace grvl {
         graphData.emplace_back(value);
 
         cubicSpline = CubicSplineInterpolation(graphData);
+
+        InvalidateState();
     }
 
     void Graph::ClearData()
@@ -115,6 +144,8 @@ namespace grvl {
 
         graphData.clear();
         cubicSpline = CubicSpline {};
+
+        InvalidateState();
     }
 
     // From https://en.wikipedia.org/wiki/Spline_(mathematics)#Algorithm_for_computing_natural_cubic_splines
@@ -170,7 +201,26 @@ namespace grvl {
         return cubicSpline;
     }
 
-    void Graph::Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY)
+    void Graph::Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
+    {
+        if(!Visible) {
+            return;
+        }
+
+        const int32_t drawX = ParentRenderX + X;
+        const int32_t drawY = ParentRenderY + Y;
+
+        if(rastState == nullptr) {
+            rastState = compositor.CreateState(drawX, drawY, Width, Height, compositor.GetMainFormat());
+            Redraw(rastState->GetRasterizer(), 0, 0);
+        } else {
+            rastState->SetPosition(drawX, drawY);
+        }
+
+        compositor.Enqueue(*rastState);
+    }
+
+    void Graph::Redraw(Painter& painter, int32_t x, int32_t y)
     {
         if(!Visible) {
             return;
@@ -180,16 +230,19 @@ namespace grvl {
             return;
         }
 
-        int32_t RenderX = ParentRenderX + X;
-        int32_t RenderY = ParentRenderY + Y;
+        DrawBackgroundItems(painter, x, y, Width, Height);
 
-        DrawBackgroundItems(painter, RenderX, RenderY, Width, Height);
-
-        int32_t PaddedRenderX = RenderX + HorizontalPadding;
-        int32_t PaddedRenderY = RenderY + TopPadding;
+        int32_t PaddedRenderX = x + HorizontalPadding;
+        int32_t PaddedRenderY = y + TopPadding;
         int32_t PaddedRenderWidth = Width - HorizontalPadding * 2;
         int32_t PaddedRenderHeight = Height - TopPadding - BottomPadding;
         DrawLinesConnectingColumnPoints(painter, PaddedRenderX, PaddedRenderY, PaddedRenderWidth, PaddedRenderHeight);
+    }
+
+    void Graph::InvalidateState()
+    {
+        Component::InvalidateState();
+        rastState = nullptr;
     }
 
     void Graph::DrawBackgroundItems(Painter& painter, int32_t RenderX, int32_t RenderY, int32_t RenderWidth, int32_t RenderHeight)

@@ -33,6 +33,16 @@ namespace grvl {
         // do nothing
     }
 
+    void SoftwareRasterizer::CreateFramebuffersCollection(Format fmt, void* framebuffer_1, void* framebuffer_2)
+    {
+        // TODO for removal?
+    }
+
+    void SoftwareRasterizer::InitFramebuffersCollection()
+    {
+        // TODO for removal?
+    }
+
     void SoftwareRasterizer::FillCircle(int16_t Xpos, int16_t Ypos, int16_t Radius, uint32_t color) const
     {
         if(Radius == 0) {
@@ -300,7 +310,7 @@ namespace grvl {
         uintptr_t address = reinterpret_cast<uintptr_t>(image->GetFrameData(frame));
 
         DmaMoveImage(
-            address, GetBackBuffer(), 0, 0, x, y, image->GetWidth(), image->GetHeight(),
+            address, GetBuffer(), 0, 0, x, y, image->GetWidth(), image->GetHeight(),
             image->GetPixelsPerLine(), image->GetNumberOfLines(), 0, 1,
             image->GetColorFormat(), GetPixelFormat(), image->HasAlphaChannel(), image->GetColorPalette());
     }
@@ -374,7 +384,7 @@ namespace grvl {
         }
 
         uintptr_t ax = 0;
-        uintptr_t ptr = GetBackBuffer();
+        uintptr_t ptr = GetBuffer();
         uint32_t bytes = GetBytesPerPixel();
         Format pixelFormat = GetPixelFormat();
 
@@ -456,41 +466,6 @@ namespace grvl {
         } while(y <= 0);
     }
 
-    void SoftwareRasterizer::ShadowBuffer(uint8_t alpha)
-    {
-        static ImageContent* shadow = nullptr;
-
-        // Why is this done like this and what is it?
-        // ShadowBuffer() is a method that applies a half-transparent gray tint to the screen,
-        // this is used as a background effect for when a popup is on the screen. You may wonder why DmaFill is not used
-        // here - that is because DmaFill doesn't support transparency, it's just a glorified memcpy(). So this is
-        // implemented by allocating a (XSize x 1) image (once) and then on each invocation of ShadowBuffer() memseting it
-        // with our alpha value and then DmaBlit'ing that image multiple times until the whole screen is covered.
-        // In the past there was an alternative implemention that instead performed a DmaBlit from a invalid address (nullptr)
-        // into the target while tinting the image, obv this will never work in a memory protected environment.
-        // As not all applications use popups we only allocate the shadow image once we need it.
-
-        if(shadow == nullptr) {
-            const int size = XSize * 4;
-            uint8_t* buffer = (uint8_t*)malloc(size);
-
-            shadow = new ImageContent(buffer, XSize, 1, 1, Format::ARGB8888);
-
-            if(IsRotated() && !shadow->IsRotated()) {
-                shadow->Rotate90();
-            }
-
-            Log(INFO, "Allocated %d bytes for the shadow buffer", size);
-        }
-
-        uint32_t color = static_cast<uint32_t>(alpha) << 24;
-        memset(shadow->GetData(), alpha, shadow->GetWidth() * 4);
-
-        for(uint32_t i = 0; i < YSize; i++) {
-            DmaMoveShadow((uintptr_t)shadow->GetData(), GetBackBuffer(), 0, i, shadow->GetWidth(), 1, GetPixelFormat(), color);
-        }
-    }
-
     void SoftwareRasterizer::DrawPixel(uint32_t x, uint32_t y, uint32_t color) const
     {
         if(x >= CurrentDrawingBoundsEndX() || x < CurrentDrawingBoundsStartX()) {
@@ -502,7 +477,7 @@ namespace grvl {
         }
 
         uint64_t offset = (y * GetXSize() + x) * GetBytesPerPixel();
-        uint8_t* ptr = ((uint8_t*)GetBackBuffer()) + offset;
+        uint8_t* ptr = ((uint8_t*)GetBuffer()) + offset;
 
         ConvertPixel((const uint8_t*)&color, ptr, Format::ARGB8888, GetPixelFormat());
     }
@@ -556,7 +531,7 @@ namespace grvl {
         }
 
         uint64_t offset = (y * GetXSize() + x) * GetBytesPerPixel();
-        uint8_t* ptr = ((uint8_t*)GetBackBuffer()) + offset;
+        uint8_t* ptr = ((uint8_t*)GetBuffer()) + offset;
 
         return ConvertPixel(ptr, GetPixelFormat(), Format::ARGB8888);
     }
@@ -735,7 +710,7 @@ namespace grvl {
         }
 
         uintptr_t ax = 0;
-        uintptr_t ptr = GetBackBuffer();
+        uintptr_t ptr = GetBuffer();
         uint32_t bytes = GetBytesPerPixel();
         Format pixel_format = GetPixelFormat();
         if(!IsRotated()) {
@@ -771,7 +746,7 @@ namespace grvl {
         }
 
         uintptr_t ax = 0;
-        uintptr_t ptr = GetBackBuffer();
+        uintptr_t ptr = GetBuffer();
         uint32_t bytes = GetBytesPerPixel();
         Format pixel_format = GetPixelFormat();
         if(!IsRotated()) {
@@ -823,7 +798,7 @@ namespace grvl {
 
         uintptr_t ax = 0;
         uint32_t bytes = GetBytesPerPixel();
-        uintptr_t ptr = GetBackBuffer();
+        uintptr_t ptr = GetBuffer();
         Format pixel_format = GetPixelFormat();
         if(!IsRotated()) {
             /* Get the rectangle start address */
@@ -1096,7 +1071,7 @@ namespace grvl {
             return;
         } else {
             inputMem = reinterpret_cast<uintptr_t>(glyph.bitmap) + (uint32_t)(inBytes * ((glyph.width * y_src) + x_src));
-            outputMem = GetBackBuffer() + (uint32_t)(outBytes * ((GetXSize() * (y_dst)) + x_dst));
+            outputMem = GetBuffer() + (uint32_t)(outBytes * ((GetXSize() * (y_dst)) + x_dst));
             NumberOfLines = height;
             PixelsPerLine = width;
             inOffset = glyph.width - width;
@@ -1107,55 +1082,14 @@ namespace grvl {
                      Format::A8, outPixelFormat, outPixelFormat, text_color);
     }
 
-    void SoftwareRasterizer::CreateFramebuffersCollection(Format fmt, void* framebuffer_1, void* framebuffer_2)
+    uintptr_t SoftwareRasterizer::GetBuffer() const
     {
-        this->pixel_format = fmt;
-        const size_t bytes = GetFormatStride(fmt) * XSize * YSize;
-
-        if(framebuffer_1 == nullptr) {
-            framebuffer_1 = malloc(bytes);
-            Log(INFO, "Allocated framebuffer #1 of size %u bytes", bytes);
-        }
-
-        if(framebuffer_2 == nullptr) {
-            framebuffer_2 = malloc(bytes);
-            Log(INFO, "Allocated framebuffer #2 of size %u bytes", bytes);
-        }
-
-        framebuffers[0] = (uintptr_t)framebuffer_1;
-        framebuffers[1] = (uintptr_t)framebuffer_2;
-    }
-
-    void SoftwareRasterizer::InitFramebuffersCollection()
-    {
-        const Format format = GetPixelFormat();
-
-        FillMemory((void*)GetBackBuffer(), XSize, YSize, COLOR_ARGB8888_BLACK, format);
-        FillMemory((void*)GetFrontBuffer(), XSize, YSize, COLOR_ARGB8888_BLACK, format);
-    }
-
-    uintptr_t SoftwareRasterizer::GetFrontBuffer() const
-    {
-        return (uintptr_t)framebuffers[swapper ? 1 : 0];
-    }
-
-    uintptr_t SoftwareRasterizer::GetBackBuffer() const
-    {
-        return (uintptr_t)framebuffers[swapper ? 0 : 1];
+        return reinterpret_cast<uintptr_t>(buffer);
     }
 
     void SoftwareRasterizer::SwapBuffers()
     {
-        if(grvl::Callbacks()->wait_for_vsync) {
-            grvl::Callbacks()->wait_for_vsync();
-        }
-
-        swapper = !swapper;
-        grvl::Callbacks()->set_layer_pointer(GetFrontBuffer());
-
-        if(grvl::Callbacks()->flipping_completed) {
-            grvl::Callbacks()->flipping_completed();
-        }
+        // Do nothing.
     }
 
     std::string SoftwareRasterizer::GetDebugString() const
@@ -1163,4 +1097,9 @@ namespace grvl {
         return "Software Renderer";
     }
 
+    void SoftwareRasterizer::AssignBuffer(uint8_t* buffer, Format pixel_format)
+    {
+        this->buffer = buffer;
+        this->pixel_format = pixel_format;
+    }
 }

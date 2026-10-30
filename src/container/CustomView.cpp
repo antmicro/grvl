@@ -1,4 +1,4 @@
-// Copyright 2014-2024 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -14,10 +14,23 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+#include "../render/Compositor.h"
 #include <grvl/Manager.h>
 #include <grvl/container/CustomView.h>
 
 namespace grvl {
+
+    CustomView::CustomView()
+        : AbstractView()
+    {
+    }
+
+    CustomView::CustomView(int32_t x, int32_t y, int32_t width, int32_t height)
+        : AbstractView(x, y, width, height)
+    {
+    }
+
+    CustomView::~CustomView() = default;
 
     CustomView* CustomView::BuildFromXML(XmlElement xml)
     {
@@ -118,17 +131,43 @@ namespace grvl {
         AbstractView::OnRelease();
     }
 
-    void CustomView::Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY)
+    void CustomView::Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
+    {
+        if(!Visible || Width <= 0 || Height <= 0) {
+            return;
+        }
+
+        const int32_t drawX = ParentRenderX + X;
+        const int32_t drawY = ParentRenderY + Y;
+
+        if(BackgroundImage != nullptr && !BackgroundImage->IsEmpty()) {
+            BackgroundImage->Draw(compositor, drawX, drawY);
+        } else if((BackgroundColor & 0xFF000000) != 0) {
+            if(bgRastState == nullptr) {
+                bgRastState = compositor.CreateState(
+                    drawX, drawY, Width, Height, BackgroundColor);
+            }
+
+            bgRastState->SetPosition(drawX, drawY);
+            compositor.Enqueue(*bgRastState);
+        }
+
+        for(Component* c : Elements) {
+            c->Draw(compositor, drawX, drawY);
+        }
+    }
+
+    void CustomView::Redraw(Painter& rasterizer, int32_t x, int32_t y)
     {
         if(!Visible || Width <= 0 || Height <= 0) {
             return;
         }
 
         if(BackgroundImage && !BackgroundImage->IsEmpty()) {
-            BackgroundImage->Draw(painter, X + ParentRenderX, Y + ParentRenderY);
-        } else {
-            painter.FillRectangle(ParentRenderX + X, ParentRenderY + Y, Width, Height, BackgroundColor);
-            painter.AddBackgroundBlock(ParentRenderY + Y, Height, BackgroundColor);
+            BackgroundImage->Redraw(rasterizer, x, y);
+        } else if((BackgroundColor & 0xFF000000) != 0) {
+            rasterizer.FillRectangle(x, y, Width, Height, BackgroundColor);
+            rasterizer.AddBackgroundBlock(y, Height, BackgroundColor);
         }
 
         uint32_t i;
@@ -136,10 +175,8 @@ namespace grvl {
 
         size = Elements.size();
         for(i = 0; i < size; i++) {
-            Elements[i]->Draw(painter, ParentRenderX + X, ParentRenderY + Y);
+            Elements[i]->Redraw(rasterizer, x, y);
         }
-
-        painter.PopDrawingBound();
     }
 
     Touch::TouchResponse CustomView::ProcessTouch(const Touch& tp, int32_t ParentX, int32_t ParentY, int32_t modificator)

@@ -19,6 +19,7 @@
 
 #include <grvl/Alignment.h>
 #include <grvl/Font.h>
+#include <grvl/Misc.h>
 #include <grvl/Painter.h>
 #include <grvl/component/Component.h>
 
@@ -26,6 +27,7 @@
 
 namespace grvl {
     class Manager;
+    class RasterizerState;
 
     /// Widget displaying static text.
     ///
@@ -55,22 +57,13 @@ namespace grvl {
         uint32_t TextColor { 0 };
 
     public:
-        Label() = default;
+        Label();
+        Label(int32_t x, int32_t y, int32_t width, int32_t height);
+        Label(int32_t x, int32_t y, int32_t width, int32_t height, const char* text, HorizontalAlignment alignment);
 
-        Label(int32_t x, int32_t y, int32_t width, int32_t height)
-            : Component(x, y, width, height)
-        {
-        }
-
-        Label(int32_t x, int32_t y, int32_t width, int32_t height, const char* text, HorizontalAlignment alignment)
-            : Component(x, y, width, height)
-            , Text(text)
-            , TextHorizontalAlignment(alignment)
-        {
-        }
-
-        Label(const Label& other) = default;
-        Label& operator=(const Label& Obj) = default;
+        Label(const Label& other);
+        Label& operator=(const Label& Obj);
+        ~Label();
 
         Component* Clone() const override;
 
@@ -92,7 +85,9 @@ namespace grvl {
 
         static Label* BuildFromXML(XmlElement xml);
 
-        void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Redraw(Painter& rasterizer, int32_t x, int32_t y) override;
+        void InvalidateState() override;
 
         void PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder) override;
 
@@ -102,6 +97,9 @@ namespace grvl {
 
         GENERATE_DUK_UNSIGNED_INT_GETTER(Label, TextColor, GetTextColor)
         GENERATE_DUK_UNSIGNED_INT_SETTER(Label, TextColor, SetTextColor)
+
+    private:
+        DelOnCopy<RasterizerState> rastState;
     };
 
 } /* namespace grvl */

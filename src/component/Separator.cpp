@@ -1,4 +1,4 @@
-// Copyright 2014-2025 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -14,12 +14,29 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+#include "../render/Compositor.h"
+#include "../render/RasterizerState.h"
 #include <grvl/Manager.h>
 #include <grvl/component/Separator.h>
 
 #include <cassert>
 
 namespace grvl {
+
+    Separator::Separator()
+        : Component {}
+    {
+    }
+
+    Separator::Separator(int32_t x, int32_t y, int32_t width, int32_t height)
+        : Component { x, y, width, height }
+    {
+    }
+
+    Separator::Separator(const Separator& Other)
+        : Component { Other }
+    {
+    }
 
     Separator* Separator::BuildFromXML(XmlElement xml)
     {
@@ -34,9 +51,19 @@ namespace grvl {
         return result;
     }
 
-    void Separator::Draw(Painter& Painter, int32_t ParentX, int32_t ParentY)
+    void Separator::Draw(Compositor& compositor, int32_t ParentX, int32_t ParentY)
     {
-        Painter.DrawHLine(ParentX + X, ParentY + Y, Width, ForegroundColor);
+        if(rastState == nullptr) {
+            rastState = compositor.CreateState(ParentX + X, ParentY + Y, Width, 1, ForegroundColor);
+        }
+
+        rastState->SetPosition(ParentX + X, ParentY + Y);
+        compositor.Enqueue(*rastState);
+    }
+
+    void Separator::Redraw(Painter& rasterizer, int32_t x, int32_t y)
+    {
+        rasterizer.DrawHLine(x, y, Width, ForegroundColor);
     }
 
 } /* namespace grvl */

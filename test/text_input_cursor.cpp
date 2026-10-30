@@ -1,6 +1,22 @@
+// Copyright 2026 Antmicro <antmicro.com>
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+// SPDX-License-Identifier: Apache-2.0
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "../src/render/SoftwareCompositor.h"
 #include <grvl/Font.h>
 #include <grvl/Manager.h>
 #include <grvl/component/TextInput.h>
@@ -19,6 +35,7 @@ namespace {
 
     constexpr uint32_t WIDTH { 120 };
     constexpr uint32_t HEIGHT { 40 };
+    constexpr size_t FRAMEBUFFER_SIZE { WIDTH * HEIGHT * 4 };
     constexpr uint32_t CURSOR_RGB { 0x00ff00 };
     constexpr int32_t FONT_HEIGHT { 8 }; // mona16.gbf
 
@@ -34,13 +51,15 @@ namespace {
     // Builds a document holding one TextInput and renders one frame.
     TextInput* Render(const std::string& inputAttributes, bool focus)
     {
-        framebuffer.assign(2 * WIDTH * HEIGHT * 4, 0);
+        framebuffer.assign(2 * FRAMEBUFFER_SIZE, 0);
 
         gui_callbacks_t callbacks {};
         callbacks.get_timestamp = FakeTimestamp;
         grvl::grvl::Init(&callbacks);
 
-        Manager::Initialize(WIDTH, HEIGHT, 4, false, framebuffer.data());
+        auto compositor = std::make_unique<SoftwareCompositor>(
+            WIDTH, HEIGHT, Format::ARGB8888, std::array { &framebuffer[0], &framebuffer[FRAMEBUFFER_SIZE] });
+        Manager::Initialize(WIDTH, HEIGHT, std::move(compositor));
         Manager& manager = Manager::GetInstance();
         manager.AddFontToFontContainer("normal", new GrvlBakedFont(GRVL_TEST_FONT));
 

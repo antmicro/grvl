@@ -17,6 +17,7 @@
 #ifndef GRVL_SLIDER_H_
 #define GRVL_SLIDER_H_
 
+#include <grvl/Misc.h>
 #include <grvl/Painter.h>
 #include <grvl/component/Component.h>
 #include <grvl/component/Image.h>
@@ -25,6 +26,7 @@
 
 namespace grvl {
     class Manager;
+    class RasterizerState;
 
     /// Horizontal scroll bar widget.
     ///
@@ -71,45 +73,11 @@ namespace grvl {
             { "Integer", SliderScaleType::LIST }, // ???
         };
 
-        Slider() = default;
-
-        Slider(int32_t x, int32_t y, int32_t width, int32_t height)
-            : Component(x, y, width, height)
-        {
-        }
-
-        Slider(int32_t x, int32_t y, int32_t width, int32_t height, int32_t min, int32_t max)
-            : Component(x, y, width, height)
-            , MinValue(min)
-            , MaxValue(max)
-        {
-        }
-
-        Slider(const Slider& Obj)
-            : Component(Obj)
-            , BarColor(Obj.BarColor)
-            , ActiveBarColor(COLOR_ARGB8888_GRAY)
-            , ScrollColor(Obj.ScrollColor)
-            , ActiveScrollColor(Obj.ActiveScrollColor)
-            , FrameColor(Obj.FrameColor)
-            , SelectedFrameColor(Obj.SelectedFrameColor)
-            , ScrollLength(Obj.ScrollLength)
-            , MinValue(Obj.MinValue)
-            , MaxValue(Obj.MaxValue)
-            , Position(Obj.Position)
-            , Value(Obj.Value)
-            , ReportedValue(Obj.ReportedValue)
-            , ScrollImage(Obj.ScrollImage)
-            , onValueChange(Obj.onValueChange)
-            , PreviousValueUpdateTimestamp(Obj.PreviousValueUpdateTimestamp)
-            , KeepBoundaries(Obj.KeepBoundaries)
-            , ScaleType(Obj.ScaleType)
-        {
-            onValueChange.SetSenderPointer(this);
-        }
-
+        Slider();
+        Slider(int32_t x, int32_t y, int32_t width, int32_t height);
+        Slider(int32_t x, int32_t y, int32_t width, int32_t height, int32_t min, int32_t max);
+        Slider(const Slider& Obj);
         Slider& operator=(const Slider& other);
-
         virtual ~Slider();
 
         void SetScrollImage(const Image& image);
@@ -156,7 +124,8 @@ namespace grvl {
 
         static Slider* BuildFromXML(XmlElement xml);
 
-        void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Redraw(Painter& rasterizer, int32_t x, int32_t y) override;
 
     protected:
         uint32_t BarColor { COLOR_ARGB8888_LIGHTGRAY };
@@ -190,8 +159,11 @@ namespace grvl {
         float* limiters;
         uint8_t NumberOfLimiters;
 
+        DelOnCopy<RasterizerState> renderingState;
+
         float ValueToPosition(float value) const;
         float PositionToValue(float position) const;
+        void InvalidateState() override;
     };
 
 } /* namespace grvl */

@@ -1,4 +1,4 @@
-// Copyright 2014-2024 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -21,6 +21,22 @@
 #include <tinyxml2.h>
 
 namespace grvl {
+
+    ListView::ListView()
+        : VerticalScrollView()
+    {
+        SplitLineColor = COLOR_ARGB8888_BLACK;
+        overscrollBarEnabled = true;
+    }
+
+    ListView::ListView(int32_t x, int32_t y, int32_t width, int32_t height)
+        : VerticalScrollView(x, y, width, height)
+    {
+        SplitLineColor = COLOR_ARGB8888_BLACK;
+        overscrollBarEnabled = true;
+    }
+
+    ListView::~ListView() = default;
 
     ListView* ListView::BuildFromXML(XmlElement xml)
     {
@@ -63,19 +79,11 @@ namespace grvl {
             ScrollMax = 0;
         }
 
-        // Prepare scroll image
         if(scrollingEnabled && ScrollMax > 0) {
             static constexpr auto minSWitdth = 10;
             static constexpr auto minSHeight = 50;
-            int sWidth = minSWitdth;
-
-            int sHeight = std::max((int)((float)Height / (float)itemsHeight * Height), minSHeight);
-
-            if(scrollIndicatorImage != NULL) {
-                delete scrollIndicatorImage;
-            }
-
-            scrollIndicatorImage = new ImageContent(sWidth, sHeight);
+            scrollIndicatorWidth = minSWitdth;
+            scrollIndicatorHeight = std::max((int)((float)Height / (float)itemsHeight * Height), minSHeight);
         }
 
         Elements.push_back(component);

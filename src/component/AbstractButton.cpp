@@ -14,10 +14,18 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+#include "../render/RasterizerState.h" // IWYU pragma: keep
 #include <grvl/Manager.h>
 #include <grvl/component/AbstractButton.h>
 
 namespace grvl {
+
+    AbstractButton::AbstractButton() = default;
+
+    AbstractButton::AbstractButton(int32_t x, int32_t y, int32_t width, int32_t height)
+        : Component(x, y, width, height)
+    {
+    }
 
     AbstractButton::AbstractButton(const AbstractButton& other)
         : Component { other }
@@ -42,14 +50,18 @@ namespace grvl {
         return *this;
     }
 
+    AbstractButton::~AbstractButton() = default;
+
     void AbstractButton::SetText(const char* text)
     {
         Text = std::string(text);
+        InvalidateState();
     }
 
     void AbstractButton::SetImage(const Image& image)
     {
         ButtonImage = image;
+        InvalidateState();
     }
 
     Font* AbstractButton::GetButtonFont()
@@ -60,6 +72,7 @@ namespace grvl {
     void AbstractButton::SetTextFont(Font* font)
     {
         ButtonFont = font;
+        InvalidateState();
     }
 
     void AbstractButton::ClearButtonFont()
@@ -92,6 +105,12 @@ namespace grvl {
 
         const std::string font = xml.Attribute("font").ElseStyle().GetOr("normal");
         this->SetTextFont(man->GetFontPointer(font.c_str()));
+    }
+
+    void AbstractButton::InvalidateState()
+    {
+        Component::InvalidateState();
+        rastState = nullptr;
     }
 
     void AbstractButton::PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder)

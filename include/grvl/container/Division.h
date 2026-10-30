@@ -22,29 +22,32 @@
 
 namespace grvl {
     class Manager;
+    class RasterizerState;
 
     class Division : public Container {
 
     public:
         static constexpr const char* name = "Division";
-        Division() = default;
-
-        Division(int32_t x, int32_t y, int32_t width, int32_t height)
-            : Container { x, y, width, height }
-        {
-        }
+        Division();
+        Division(int32_t x, int32_t y, int32_t width, int32_t height);
+        ~Division();
 
         Component* Clone() const override;
 
         static Division* BuildFromXML(XmlElement xml);
 
-        virtual void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY);
+        virtual void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        virtual void Redraw(Painter& painter, int32_t x, int32_t y) override;
+
+    protected:
+        void InvalidateState() override;
 
     private:
-        void DrawBackgroundItems(Painter& painter, int32_t RenderX, int32_t RenderY);
-        void FillBackground(Painter& painter, int32_t RenderX, int32_t RenderY);
-        void DrawChildrenComponents(Painter& painter, int32_t RenderX, int32_t RenderY);
-        void DrawChildComponent(Component* component, Painter& painter, int32_t RenderX, int32_t RenderY);
+        DelOnCopy<RasterizerState> bgRastState;
+
+        void DrawBackgroundItems(Compositor& compositor, int32_t RenderX, int32_t RenderY);
+        void DrawChildrenComponents(Compositor& compositor, int32_t RenderX, int32_t RenderY);
+        void DrawChildComponent(Component* component, Compositor& compositor, int32_t RenderX, int32_t RenderY);
     };
 
 } /* namespace grvl */

@@ -68,15 +68,11 @@ namespace grvl {
 
     public:
         static constexpr const char* name = "GridView";
-        GridView() = default;
-
-        GridView(int32_t x, int32_t y, int32_t width, int32_t height)
-            : VerticalScrollView(x, y, width, height)
-        {
-        }
-
-        GridView(const GridView& other) = default;
-        GridView& operator=(const GridView& other) = default;
+        GridView();
+        GridView(int32_t x, int32_t y, int32_t width, int32_t height);
+        GridView(const GridView& other);
+        GridView& operator=(const GridView& other) = delete;
+        ~GridView();
 
         void SetGridParameters(uint32_t width, uint32_t height, uint32_t horizontalOffset, uint32_t verticalOffset);
         void AddElement(Component* item);

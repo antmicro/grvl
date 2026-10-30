@@ -17,11 +17,13 @@
 #ifndef GRVL_PROGRESSBAR_H_
 #define GRVL_PROGRESSBAR_H_
 
+#include <grvl/Misc.h>
 #include <grvl/Painter.h>
 #include <grvl/component/Component.h>
 
 namespace grvl {
     class Manager;
+    class RasterizerState;
 
     /// Rectangle progress bar widget.
     ///
@@ -39,22 +41,17 @@ namespace grvl {
     class ProgressBar : public Component {
     public:
         static constexpr const char* name = "ProgressBar";
-        ProgressBar()
-            : Component()
-        {
-        }
-
-        ProgressBar(int32_t x, int32_t y, int32_t width, int32_t height)
-            : Component(x, y, width, height)
-        {
-        }
+        ProgressBar();
+        ProgressBar(int32_t x, int32_t y, int32_t width, int32_t height);
+        ~ProgressBar();
 
         void SetProgressValue(float value);
         int32_t GetProgressValue() const;
 
         static ProgressBar* BuildFromXML(XmlElement xml);
 
-        void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Redraw(Painter& rasterizer, int32_t x, int32_t y) override;
 
         void PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder) override;
 
@@ -63,6 +60,10 @@ namespace grvl {
 
     protected:
         float ProgressValue { 0.0f };
+
+        void InvalidateState() override;
+
+        DelOnCopy<RasterizerState> rastState;
     };
 
 } /* namespace grvl */

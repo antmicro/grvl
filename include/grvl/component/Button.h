@@ -24,6 +24,7 @@
 
 namespace grvl {
     class Manager;
+    class RasterizerState;
 
     enum class ButtonContentLayoutMode {
         Overlay,
@@ -45,6 +46,24 @@ namespace grvl {
         int32_t icoX { 0 };
         int32_t icoY { 0 };
         bool hasIco { false };
+
+        bool operator==(const ButtonContentLayout& other) const
+        {
+            return imageX == other.imageX
+                && imageY == other.imageY
+                && hasImage == other.hasImage
+                && textX == other.textX
+                && textY == other.textY
+                && hasText == other.hasText
+                && icoX == other.icoX
+                && icoY == other.icoY
+                && hasIco == other.hasIco;
+        }
+
+        bool operator!=(const ButtonContentLayout& other) const
+        {
+            return !(*this == other);
+        }
     };
 
     /// Represents rectangle button.
@@ -89,32 +108,11 @@ namespace grvl {
     class Button : public AbstractButton {
     public:
         static constexpr const char* name = "Button";
-        Button()
-            : AbstractButton()
-            , IcoColor(COLOR_ARGB8888_BLACK)
-            , ActiveIcoColor(COLOR_ARGB8888_BLACK)
-            , TextTopOffset(0)
-            , IcoChar(-1)
-            , IcoFont(nullptr)
-            , imageCentered(false)
-        {
-            BackgroundColor = COLOR_ARGB8888_LIGHTGRAY;
-        }
-
-        Button(int32_t x, int32_t y, int32_t width, int32_t height)
-            : AbstractButton(x, y, width, height)
-            , IcoColor(COLOR_ARGB8888_BLACK)
-            , ActiveIcoColor(COLOR_ARGB8888_BLACK)
-            , TextTopOffset(0)
-            , IcoChar(-1)
-            , IcoFont(nullptr)
-            , imageCentered(false)
-        {
-            BackgroundColor = COLOR_ARGB8888_LIGHTGRAY;
-        }
-
-        Button(const Button& other) = default;
-        Button& operator=(const Button& other) = default;
+        Button();
+        Button(int32_t x, int32_t y, int32_t width, int32_t height);
+        Button(const Button& other);
+        Button& operator=(const Button& other);
+        virtual ~Button() override;
 
         Component* Clone() const override;
 
@@ -150,7 +148,8 @@ namespace grvl {
         virtual void InitFromXML(XmlElement xml) override;
         static Button* BuildFromXML(XmlElement xml);
 
-        void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Redraw(Painter& rasterizer, int32_t x, int32_t y) override;
 
         void PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder) override;
 

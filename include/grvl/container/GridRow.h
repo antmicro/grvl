@@ -17,38 +17,24 @@
 #ifndef GRVL_GRIDROW_H_
 #define GRVL_GRIDROW_H_
 
+#include <grvl/Misc.h>
 #include <grvl/Painter.h>
 #include <grvl/container/Container.h>
 
 namespace grvl {
+    class RasterizerState;
+    class Compositor;
 
     /// Widget representing single row of a grid displayed by GridRow.
     /// The widget can contain buttons only.
     class GridRow : public Container {
     public:
         static constexpr const char* name = "GridRow";
-        GridRow()
-            : Container()
-            , ElementWidth(0)
-            , ignoreTouchModificator(false)
-        {
-        }
-
-        GridRow(int32_t x, int32_t y, int32_t width, int32_t height)
-            : Container(x, y, width, height)
-            , ElementWidth(0)
-            , ignoreTouchModificator(false)
-        {
-        }
-
-        GridRow(const GridRow& other)
-            : Container(other)
-            , ElementWidth { other.ElementWidth }
-            , HorizontalOffset { other.HorizontalOffset }
-        {
-        }
-
+        GridRow();
+        GridRow(int32_t x, int32_t y, int32_t width, int32_t height);
+        GridRow(const GridRow& other);
         GridRow& operator=(const GridRow& other);
+        ~GridRow();
 
         Component* Clone() const override;
 
@@ -56,7 +42,8 @@ namespace grvl {
 
         void SetSize(int32_t width, int32_t height) override;
 
-        void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Redraw(Painter& painter, int32_t x, int32_t y) override;
 
         static GridRow* BuildFromXML(XmlElement xml);
 
@@ -67,6 +54,7 @@ namespace grvl {
         int32_t ElementWidth { 0 };
         int32_t HorizontalOffset { 0 };
         bool ignoreTouchModificator { false };
+        DelOnCopy<RasterizerState> backgroundState;
 
         void ReorderElements();
     };

@@ -17,6 +17,7 @@
 #ifndef GRVL_POPUP_H_
 #define GRVL_POPUP_H_
 
+#include <grvl/Misc.h>
 #include <grvl/Painter.h>
 #include <grvl/component/Label.h>
 #include <grvl/container/Container.h>
@@ -24,6 +25,7 @@
 
 namespace grvl {
     class Manager;
+    class RasterizerState;
 
     /// Pop-up window widget.
     ///
@@ -49,21 +51,10 @@ namespace grvl {
     /// * progressBar
     class Popup : public Container {
     public:
-        Popup() = default;
-
-        Popup(int32_t x, int32_t y, int32_t width, int32_t height)
-            : Container(x, y, width, height)
-        {
-        }
-
-        Popup(const Popup& Obj)
-            : Container(Obj)
-            , Message(new Label(*Obj.Message))
-        {
-        }
-
+        Popup();
+        Popup(int32_t x, int32_t y, int32_t width, int32_t height);
+        Popup(const Popup& Obj);
         Popup& operator=(const Popup& Obj);
-
         virtual ~Popup();
 
         void SetMessage(const char* message);
@@ -75,11 +66,13 @@ namespace grvl {
 
         static Popup* BuildFromXML(XmlElement xml);
 
-        void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Redraw(Painter& painter, int32_t x, int32_t y) override;
 
     protected:
         Label* Message { nullptr };
         uint64_t PopupTimestamp { 0 };
+        DelOnCopy<RasterizerState> backgroundState;
     };
 
 } /* namespace grvl */

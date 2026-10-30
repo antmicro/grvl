@@ -20,32 +20,24 @@
 #include <grvl/component/Component.h>
 
 #include <cstdint>
-#include <string>
-#include <unordered_map>
 
 namespace grvl {
+    class RasterizerState;
 
     class Separator : public Component {
     public:
         static constexpr const char* name = "Separator";
-        Separator()
-            : Component {}
-        {
-        }
-
-        Separator(int32_t x, int32_t y, int32_t width, int32_t height)
-            : Component { x, y, width, height }
-        {
-        }
-
-        Separator(const Separator& Other)
-            : Component { Other }
-        {
-        }
+        Separator();
+        Separator(int32_t x, int32_t y, int32_t width, int32_t height);
+        Separator(const Separator& Other);
 
         static Separator* BuildFromXML(XmlElement xml);
 
-        void Draw(Painter& Painter, int32_t ParentX, int32_t ParentY) override;
+        void Draw(Compositor& compositor, int32_t ParentX, int32_t ParentY) override;
+        void Redraw(Painter& rasterizer, int32_t x, int32_t y) override;
+
+    private:
+        DelOnCopy<RasterizerState> rastState;
     };
 
 } /* namespace grvl */

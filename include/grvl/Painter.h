@@ -139,9 +139,6 @@ namespace grvl {
         /// Draw a solid-color rectangle
         virtual void FillRectangle(int32_t x, int32_t y, int32_t width, int32_t height, uint32_t color) const = 0;
 
-        /// Draw a semi-transparent screen overlay
-        virtual void ShadowBuffer(uint8_t alpha) = 0;
-
         // Called at the end of frame, TODO rename to EndFrame()?
         virtual void SwapBuffers() = 0;
 

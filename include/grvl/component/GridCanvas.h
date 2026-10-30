@@ -20,28 +20,30 @@
 #include <grvl/component/Canvas.h>
 
 namespace grvl {
+    class RasterizerState;
 
     /// GUI widget for drawing regular grid as background.
     class GridCanvas : public Canvas {
     public:
         static constexpr const char* name = "GridCanvas";
-        GridCanvas() = default;
-
-        GridCanvas(int32_t x, int32_t y, int32_t width, int32_t height)
-            : Canvas { x, y, width, height }
-        {
-        }
+        GridCanvas();
+        GridCanvas(int32_t x, int32_t y, int32_t width, int32_t height);
+        ~GridCanvas();
 
         static GridCanvas* BuildFromXML(XmlElement xml);
 
         void SetHorizontalGridElementWidth(int32_t width);
         void SetHorizontalGridElementHeight(int32_t height);
 
-        void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Redraw(Painter& rasterizer, int32_t x, int32_t y) override;
+
+        void InvalidateState() final override;
 
     private:
         int32_t horizontalGridElementWidth { 0 };
         int32_t horizontalGridElementHeight { 0 };
+        DelOnCopy<RasterizerState> rastState;
 
         void DrawBackgroundItems(Painter& painter, int32_t renderX, int32_t renderY, int32_t renderWidth, int32_t renderHeight);
         void DrawForegroundItems(Painter& painter, int32_t renderX, int32_t renderY, int32_t renderWidth, int32_t renderHeight);

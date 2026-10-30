@@ -1,4 +1,4 @@
-// Copyright 2014-2025 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -16,6 +16,7 @@
 
 #include <grvl/Manager.h>
 
+#include "../render/Compositor.h"
 #include <algorithm>
 #include <grvl/component/TextInput.h>
 
@@ -245,6 +246,16 @@ namespace grvl {
         return count;
     }
 
+    void TextInput::Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
+    {
+        if(cursorBlink) {
+            compositor.InhibitInactivityThrottling();
+            InvalidateState();
+        }
+
+        Button::Draw(compositor, ParentRenderX, ParentRenderY);
+    }
+
     void TextInput::PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder)
     {
         Button::PopulateJavaScriptObject(jsObjectBuilder);
@@ -291,9 +302,6 @@ namespace grvl {
         const int32_t overhang = CursorOverhang(fontHeight);
 
         if(cursorBlink) {
-            // Frames must keep coming, or the caret freezes mid-cycle.
-            painter.RequestNextFrame();
-
             const uint64_t elapsed = grvl::Callbacks()->get_timestamp() - cursorBlinkStart;
             if((elapsed / CURSOR_BLINK_PERIOD_MS) % 2 != 0) {
                 return;

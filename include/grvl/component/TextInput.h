@@ -152,6 +152,8 @@ namespace grvl {
 
         size_t GetUTF8CharacterCount() const;
 
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+
         void PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder) override;
 
         GENERATE_DUK_STRING_GETTER(TextInput, Type, GetType);

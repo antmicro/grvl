@@ -1,0 +1,190 @@
+// Copyright 2026 Antmicro <antmicro.com>
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+// SPDX-License-Identifier: Apache-2.0
+
+#include "SoftwareCompositor.h"
+#include "SoftwareRasterizerState.h"
+#include <grvl/grvl.h>
+#include <grvl/render/SoftwareRasterizer.h>
+
+namespace grvl {
+    SoftwareCompositor::SoftwareCompositor(uint32_t width, uint32_t height, Format format)
+        : width(width)
+        , height(height)
+        , format(format)
+    {
+        const size_t fbSize = static_cast<size_t>(GetFormatStride(format)) * width * height;
+
+        framebuffers = std::array<std::unique_ptr<uint8_t[]>, 2> {
+            std::make_unique<uint8_t[]>(fbSize),
+            std::make_unique<uint8_t[]>(fbSize)
+        };
+    }
+
+    SoftwareCompositor::SoftwareCompositor(uint32_t width, uint32_t height, Format format,
+                                           std::array<uint8_t*, 2> framebuffers)
+        : width(width)
+        , height(height)
+        , format(format)
+        , framebuffers(framebuffers)
+    {
+    }
+
+    void SoftwareCompositor::Enqueue(const RasterizerState& state)
+    {
+        queue.push(state);
+    }
+
+    void SoftwareCompositor::EnqueueDrawingBound(const DrawingBound& bound)
+    {
+        queue.push(bound);
+    }
+
+    void SoftwareCompositor::EnqueueDrawingBoundPop()
+    {
+        queue.push(DrawingBoundPop {});
+    }
+
+    void SoftwareCompositor::WaitForQueue()
+    {
+        while(!boundsStack.empty()) {
+            boundsStack.pop();
+        }
+        boundsStack.push({ 0, 0, width, height });
+
+        while(!queue.empty()) {
+            ProcessQueueItem();
+        }
+    }
+
+    [[nodiscard]] Painter& SoftwareCompositor::GetFramebufferPainter()
+    {
+        if(framebufferPainter == nullptr) {
+            framebufferPainter = std::make_unique<SoftwareRasterizer>();
+        }
+        framebufferPainter->AssignBuffer(GetFramebufferPointer(0), format);
+        framebufferPainter->SetDisplaySize(width, height);
+        return *framebufferPainter;
+    }
+
+    void SoftwareCompositor::FinishFrame()
+    {
+        ResetBoundsStack();
+
+        if(grvl::Callbacks()->wait_for_vsync) {
+            grvl::Callbacks()->wait_for_vsync();
+        }
+
+        grvl::Callbacks()->set_layer_pointer(reinterpret_cast<uintptr_t>(GetFramebufferPointer(0)));
+        std::visit([](auto& arr) { std::swap(arr[0], arr[1]); }, framebuffers);
+
+        if(grvl::Callbacks()->flipping_completed) {
+            grvl::Callbacks()->flipping_completed();
+        }
+    }
+
+    [[nodiscard]] std::string SoftwareCompositor::GetDebugString() const
+    {
+        return "Software Compositor";
+    }
+
+    void SoftwareCompositor::ProcessQueueItem()
+    {
+        const QueueItem& item { queue.front() };
+
+        if(std::holds_alternative<DrawingBound>(item)) {
+            if(boundsStack.empty()) {
+                assert(false && "Bounds stack is empty when it should not be.");
+                ResetBoundsStack();
+            }
+            boundsStack.push(boundsStack.top().intersection(std::get<DrawingBound>(item)));
+        } else if(std::holds_alternative<DrawingBoundPop>(item)) {
+            if(!boundsStack.empty()) {
+                boundsStack.pop();
+            } else {
+                assert(false && "Tried to pop bounds stack when its empty.");
+            }
+        } else if(std::holds_alternative<std::reference_wrapper<const RasterizerState>>(item)) {
+            ProcessRasterizerState(std::get<std::reference_wrapper<const RasterizerState>>(item));
+        }
+
+        queue.pop();
+    }
+
+    void SoftwareCompositor::ProcessRasterizerState(const RasterizerState& state)
+    {
+        const auto& swState = dynamic_cast<const SoftwareRasterizerState&>(state);
+
+        if(swState.GetWidth() <= 0 || swState.GetHeight() <= 0) {
+            return;
+        }
+
+        const DrawingBound stateBounds {
+            .startX = swState.GetX(),
+            .startY = swState.GetY(),
+            .endX = swState.GetX() + swState.GetWidth(),
+            .endY = swState.GetY() + swState.GetHeight()
+        };
+        const DrawingBound curBounds = BoundsStackTop().intersection(stateBounds);
+        if(!curBounds.Valid()) {
+            return;
+        }
+
+        const uintptr_t outPositionOffset = (curBounds.startY * width + curBounds.startX) * GetFormatStride(format);
+        const uintptr_t inPositionOffset = ((curBounds.startY - swState.GetY()) * swState.GetWidth() + curBounds.startX - swState.GetX()) * GetFormatStride(format);
+
+        if(swState.IsSingleColor()) {
+            grvl::Callbacks()->fill(
+                reinterpret_cast<uintptr_t>(GetFramebufferPointer(0)) + outPositionOffset,
+                curBounds.Width(),
+                curBounds.Height(),
+                width - curBounds.Width(),
+                swState.GetSingleColor(),
+                GetMainFormat());
+        } else {
+            grvl::Callbacks()->blit(
+                reinterpret_cast<uintptr_t>(swState.GetPixelData()) + inPositionOffset,
+                GetFormatAlphaChannel(swState.GetFormat()) ? reinterpret_cast<uintptr_t>(GetFramebufferPointer(0)) + outPositionOffset : 0,
+                reinterpret_cast<uintptr_t>(GetFramebufferPointer(0)) + outPositionOffset,
+                curBounds.Width(),
+                curBounds.Height(),
+                swState.GetWidth() - curBounds.Width(),
+                width - curBounds.Width(),
+                width - curBounds.Width(),
+                swState.GetFormat(),
+                format,
+                format,
+                0);
+        }
+    }
+
+    void SoftwareCompositor::ResetBoundsStack()
+    {
+        while(!boundsStack.empty()) {
+            boundsStack.pop();
+        }
+        boundsStack.push({ 0, 0, width, height });
+    }
+
+    [[nodiscard]] const SoftwareCompositor::DrawingBound& SoftwareCompositor::BoundsStackTop() const
+    {
+        if(boundsStack.empty()) {
+            Log(ERROR, "Tried to retrieve the top of an empty bounds stack.");
+            std::abort();
+        }
+
+        return boundsStack.top();
+    }
+} // namespace grvl

@@ -1,4 +1,4 @@
-// Copyright 2014-2024 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -14,6 +14,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+#include "../render/Compositor.h"
+#include "../render/RasterizerState.h"
 #include <grvl/Manager.h>
 #include <grvl/component/Slider.h>
 #include <grvl/grvl.h>
@@ -21,6 +23,43 @@
 // NOLINTBEGIN(readability-magic-numbers, bugprone-branch-clone, bugprone-integer-division)
 
 namespace grvl {
+
+    Slider::Slider() = default;
+
+    Slider::Slider(int32_t x, int32_t y, int32_t width, int32_t height)
+        : Component(x, y, width, height)
+    {
+    }
+
+    Slider::Slider(int32_t x, int32_t y, int32_t width, int32_t height, int32_t min, int32_t max)
+        : Component(x, y, width, height)
+        , MinValue(min)
+        , MaxValue(max)
+    {
+    }
+
+    Slider::Slider(const Slider& Obj)
+        : Component(Obj)
+        , BarColor(Obj.BarColor)
+        , ActiveBarColor(COLOR_ARGB8888_GRAY)
+        , ScrollColor(Obj.ScrollColor)
+        , ActiveScrollColor(Obj.ActiveScrollColor)
+        , FrameColor(Obj.FrameColor)
+        , SelectedFrameColor(Obj.SelectedFrameColor)
+        , ScrollLength(Obj.ScrollLength)
+        , MinValue(Obj.MinValue)
+        , MaxValue(Obj.MaxValue)
+        , Position(Obj.Position)
+        , Value(Obj.Value)
+        , ReportedValue(Obj.ReportedValue)
+        , ScrollImage(Obj.ScrollImage)
+        , onValueChange(Obj.onValueChange)
+        , PreviousValueUpdateTimestamp(Obj.PreviousValueUpdateTimestamp)
+        , KeepBoundaries(Obj.KeepBoundaries)
+        , ScaleType(Obj.ScaleType)
+    {
+        onValueChange.SetSenderPointer(this);
+    }
 
     Slider::~Slider()
     {
@@ -30,6 +69,7 @@ namespace grvl {
     void Slider::SetScrollImage(const Image& image)
     {
         ScrollImage = image;
+        InvalidateState();
     }
 
     Image* Slider::GetScrollImagePointer()
@@ -40,21 +80,25 @@ namespace grvl {
     void Slider::SetBarColor(uint32_t color)
     {
         BarColor = color;
+        InvalidateState();
     }
 
     void Slider::SetScrollColor(uint32_t color)
     {
         ScrollColor = color;
+        InvalidateState();
     }
 
     void Slider::SetActiveScrollColor(uint32_t color)
     {
         ActiveScrollColor = color;
+        InvalidateState();
     }
 
     void Slider::SetFrameColor(uint32_t color)
     {
         FrameColor = color;
+        InvalidateState();
     }
 
 #define EPSILON 2.2204460492503131e-16
@@ -73,11 +117,13 @@ namespace grvl {
     {
         Value = value;
         MinValue = value;
+        InvalidateState();
     }
 
     void Slider::SetMaxValue(float value)
     {
         MaxValue = value;
+        InvalidateState();
     }
 
     void Slider::SetValue(float value)
@@ -85,6 +131,7 @@ namespace grvl {
         if(value >= MinValue && value <= MaxValue) {
             Value = value;
             Position = ValueToPosition(Value);
+            InvalidateState();
         }
     }
 
@@ -105,6 +152,7 @@ namespace grvl {
     void Slider::SetTextFont(Font* font)
     {
         SliderFont = font;
+        InvalidateState();
     }
 
     void Slider::SetLimiters(float const array[], uint8_t size)
@@ -116,6 +164,7 @@ namespace grvl {
         MinValue = 0;
         MaxValue = size - 1.0;
         ScaleType = SliderScaleType::LIST;
+        InvalidateState();
     }
 
     uint32_t Slider::GetBarColor() const
@@ -220,7 +269,22 @@ namespace grvl {
         return GetFriction(val);
     }
 
-    void Slider::Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY)
+    void Slider::Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
+    {
+        if(!Visible || Width <= 0 || Height <= 0) {
+            return;
+        }
+
+        if(renderingState == nullptr) {
+            renderingState = compositor.CreateState(ParentRenderX + X, ParentRenderY + Y, Width, Height, compositor.GetMainFormat());
+            Redraw(renderingState->GetRasterizer(), 0, 0);
+        }
+
+        renderingState->SetPosition(ParentRenderX + X, ParentRenderY + Y);
+        compositor.Enqueue(*renderingState);
+    }
+
+    void Slider::Redraw(Painter& painter, int32_t x, int32_t y)
     {
         if(!Visible || Width <= 0 || Height <= 0) {
             return;
@@ -228,42 +292,42 @@ namespace grvl {
 
         if(ScaleType == SliderScaleType::CONTINUOUS) {
             if(BorderArcRadius > 0 && BorderType == BorderTypeBits::BOX) {
-                painter.FillRoundRectangle(ParentRenderX + X, ParentRenderY + Y, Width, Height, BackgroundColor, BorderArcRadius);
+                painter.FillRoundRectangle(x, y, Width, Height, BackgroundColor, BorderArcRadius);
             } else {
-                painter.FillRectangle(ParentRenderX + X, ParentRenderY + Y, Width, Height, BackgroundColor);
+                painter.FillRectangle(x, y, Width, Height, BackgroundColor);
             }
-            DrawBorderIfNecessary(painter, X + ParentRenderX, Y + ParentRenderY, Width, Height);
+            DrawBorderIfNecessary(painter, x, y, Width, Height);
 
             if(ScrollImage.IsEmpty()) {
 
                 if(Width > Height) {
                     const int32_t activeBarWidth = static_cast<int32_t>(Width * Position);
                     painter.FillRectangle(
-                        ParentRenderX + X + activeBarWidth, ParentRenderY + Y, Width - activeBarWidth, Height,
+                        x + activeBarWidth, y, Width - activeBarWidth, Height,
                         BarColor);
-                    painter.FillRectangle(ParentRenderX + X, ParentRenderY + Y, activeBarWidth, Height, ActiveBarColor);
+                    painter.FillRectangle(x, y, activeBarWidth, Height, ActiveBarColor);
 
                     ScrollLength = (uint32_t)(Width / 10);
                     painter.FillRectangle(
-                        ParentRenderX + X + ((Width - ScrollLength) * Position), ParentRenderY + Y, ScrollLength, Height, ScrollColor);
+                        x + ((Width - ScrollLength) * Position), y, ScrollLength, Height, ScrollColor);
                 } else {
                     painter.FillRectangle(
-                        ParentRenderX + X, ParentRenderY + Y + Height * (1.0f - Position), Width, ceil(Height * Position),
+                        x, y + Height * (1.0f - Position), Width, ceil(Height * Position),
                         ActiveBarColor);
-                    painter.FillRectangle(ParentRenderX + X, ParentRenderY + Y, Width, Height * (1.0f - Position), BarColor);
+                    painter.FillRectangle(x, y, Width, Height * (1.0f - Position), BarColor);
 
                     ScrollLength = (uint32_t)(Height / 10);
                     painter.FillRectangle(
-                        ParentRenderX + X, ParentRenderY + Y + ((Height - ScrollLength) * (1.0f - Position)), Width, ScrollLength,
+                        x, y + ((Height - ScrollLength) * (1.0f - Position)), Width, ScrollLength,
                         ScrollColor);
                 }
                 // Frame
-                painter.DrawRectangle(ParentRenderX + X, ParentRenderY + Y, Width, Height, FrameColor);
+                painter.DrawRectangle(x, y, Width, Height, FrameColor);
             } else { // With scroll ico
                 if(Width > Height) {
-                    painter.FillRectangle(ParentRenderX + X + (Width * Position), ParentRenderY + Y, Width * (1.0f - Position), Height,
+                    painter.FillRectangle(x + (Width * Position), y, Width * (1.0f - Position), Height,
                                           BarColor);
-                    painter.FillRectangle(ParentRenderX + X, ParentRenderY + Y, Width * Position, Height, ActiveBarColor);
+                    painter.FillRectangle(x, y, Width * Position, Height, ActiveBarColor);
 
                     if(KeepBoundaries) { // image limited to scroll size
                         ScrollImage.SetPosition(
@@ -274,9 +338,9 @@ namespace grvl {
                     }
                 } else {
                     painter.FillRectangle(
-                        ParentRenderX + X, ParentRenderY + Y + Height * (1.0f - Position), Width, ceil(Height * Position),
+                        x, y + Height * (1.0f - Position), Width, ceil(Height * Position),
                         ActiveBarColor);
-                    painter.FillRectangle(ParentRenderX + X, ParentRenderY + Y, Width, Height * (1.0f - Position), BarColor);
+                    painter.FillRectangle(x, y, Width, Height * (1.0f - Position), BarColor);
 
                     if(KeepBoundaries) { // image limited to scroll size
                         ScrollImage.SetPosition(
@@ -289,17 +353,17 @@ namespace grvl {
                     }
                 }
 
-                ScrollImage.Draw(painter, ParentRenderX + X, ParentRenderY + Y);
+                ScrollImage.Redraw(painter, x, y);
             }
         } else if(ScaleType == SliderScaleType::DISCRETE) {
             uint8_t j = 0;
             for(uint32_t i = MinValue; i <= MaxValue; i = i + step) {
-                uint16_t x = ParentRenderX + X + j * (Width / division);
-                uint16_t y = ParentRenderY + Y;
-                painter.DrawLine(x, ParentRenderY + Y, x, y + Height, 0xFFFFFFFF);
+                uint16_t curX = x + j * (Width / division);
+                uint16_t curY = y;
+                painter.DrawLine(curX, y, curX, curY + Height, 0xFFFFFFFF);
                 char buffer[4];
                 snprintf(buffer, sizeof(buffer), "%d", j * step);
-                painter.DisplayAntialiasedString(SliderFont, x - 3, y - 35, buffer, 0xFFFFFFFF);
+                painter.DisplayAntialiasedString(SliderFont, curX - 3, curY - 35, buffer, 0xFFFFFFFF);
                 j++;
             }
 
@@ -311,25 +375,28 @@ namespace grvl {
                     Width * Position - ScrollImage.GetWidth() / 2, (Height / 2) - (ScrollImage.GetWidth() / 2));
             }
 
-            ScrollImage.Draw(painter, ParentRenderX + X, ParentRenderY + Y);
+            ScrollImage.Redraw(painter, x, y);
         } else if(ScaleType == SliderScaleType::LIST) {
             for(uint16_t i = MinValue; i <= MaxValue; i++) {
-                float x = ParentRenderX + X + (float)i * (float)Width / (float)MaxValue;
-                painter.DrawLine(x, Y, x, Y + Height, 0xFFFFFFFF);
+                float curX = x + (float)i * (float)Width / (float)MaxValue;
+                // TODO: Why are we using the relative "Y" here?
+                painter.DrawLine(curX, Y, curX, Y + Height, 0xFFFFFFFF);
                 // char buffer[10];
                 std::string buff;
                 if(MaxValue == 10) {
                     if(i % 2 == 0) {
                         buff = GetFriction(limiters[i]);
                         // snprintf(buffer, sizeof(buffer), "%.3f", limiters[i]);
-                        painter.DisplayAntialiasedString(SliderFont, x - buff.size() * 2, Y - 35, buff.c_str(), 0xFFFFFFFF);
+                        // TODO: Why are we using the relative "Y"?
+                        painter.DisplayAntialiasedString(SliderFont, curX - buff.size() * 2, Y - 35, buff.c_str(), 0xFFFFFFFF);
                     }
 
                 } else {
                     buff = GetFriction(limiters[i]);
 
                     // snprintf(buffer, sizeof(buffer), "%c", buff);
-                    painter.DisplayAntialiasedString(SliderFont, x - buff.size() * 2, Y - 35, buff.c_str(), 0xFFFFFFFF);
+                    // TODO: Why are we using the relative "Y" here?
+                    painter.DisplayAntialiasedString(SliderFont, curX - buff.size() * 2, Y - 35, buff.c_str(), 0xFFFFFFFF);
                 }
             }
 
@@ -341,13 +408,14 @@ namespace grvl {
                     Width * Position - ScrollImage.GetWidth() / 2, (Height / 2) - (ScrollImage.GetWidth() / 2));
             }
 
-            ScrollImage.Draw(painter, ParentRenderX + X, ParentRenderY + Y);
+            ScrollImage.Redraw(painter, x, y);
         }
     }
 
     void Slider::SetSelectedFrameColor(uint32_t color)
     {
         SelectedFrameColor = color;
+        InvalidateState();
     }
 
     uint32_t Slider::GetSelectedFrameColor() const
@@ -505,6 +573,7 @@ namespace grvl {
             Manager::GetInstance().GetEventsQueueInstance().push(&onValueChange);
         }
 
+        InvalidateState();
         return Touch::TouchHandled;
     }
 
@@ -542,6 +611,7 @@ namespace grvl {
     void Slider::SetActiveBarColor(uint32_t color)
     {
         ActiveBarColor = color;
+        InvalidateState();
     }
 
     uint32_t Slider::GetActiveBarColor() const
@@ -552,16 +622,24 @@ namespace grvl {
     void Slider::SetKeepBoundaries(bool value)
     {
         KeepBoundaries = value;
+        InvalidateState();
     }
 
     void Slider::SetSliderType(SliderScaleType value)
     {
         ScaleType = value;
+        InvalidateState();
     }
 
     bool Slider::GetKeepBoundaries() const
     {
         return KeepBoundaries;
+    }
+
+    void Slider::InvalidateState()
+    {
+        Component::InvalidateState();
+        renderingState = nullptr;
     }
 
 } /* namespace grvl */

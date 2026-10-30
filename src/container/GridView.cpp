@@ -1,4 +1,4 @@
-// Copyright 2014-2024 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -21,6 +21,16 @@
 #include <cassert>
 
 namespace grvl {
+    GridView::GridView() = default;
+
+    GridView::GridView(int32_t x, int32_t y, int32_t width, int32_t height)
+        : VerticalScrollView(x, y, width, height)
+    {
+    }
+
+    GridView::GridView(const GridView& other) = default;
+
+    GridView::~GridView() = default;
 
     Component* GridView::Clone() const
     {
