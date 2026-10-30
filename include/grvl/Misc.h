@@ -118,6 +118,79 @@ namespace grvl {
         }
     };
 
+    /**
+     * @brief A wrapper object which is identical to std::unique_ptr, but resets to nullptr when a copy is attempted.
+     */
+    template <typename T>
+    class DelOnCopy {
+    public:
+        DelOnCopy() = default;
+        DelOnCopy(std::unique_ptr<T> ptr)
+            : ptr(std::move(ptr))
+        {
+        }
+        DelOnCopy(T* ptr)
+            : ptr(ptr)
+        {
+        }
+        DelOnCopy(const DelOnCopy&)
+            : ptr(nullptr)
+        {
+        }
+
+        DelOnCopy& operator=(const DelOnCopy& other)
+        {
+            if(this != &other) {
+                ptr.reset();
+            }
+
+            return *this;
+        }
+
+        DelOnCopy(DelOnCopy&&) noexcept = default;
+        DelOnCopy& operator=(DelOnCopy&&) noexcept = default;
+        ~DelOnCopy() = default;
+
+        T* get() const
+        {
+            return ptr.get();
+        }
+
+        T* operator->() const
+        {
+            return ptr.get();
+        }
+
+        T& operator*() const
+        {
+            return *ptr;
+        }
+
+        operator const T*() const
+        {
+            return ptr.get();
+        }
+
+        operator T*()
+        {
+            return ptr.get();
+        }
+
+        operator bool() const
+        {
+            return static_cast<bool>(ptr);
+        }
+
+        template <typename S>
+        bool operator==(const S& other) const
+        {
+            return ptr == other;
+        }
+
+    private:
+        std::unique_ptr<T> ptr;
+    };
+
     int32_t Clamp(int32_t val, int32_t left, int32_t right);
 
     float ConstrainAngle(float angle);
