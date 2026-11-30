@@ -185,8 +185,11 @@ namespace grvl {
         return true;
     }
 
-    // Merges the bounds so they do not overlap (each area must be composed only once),
-    // combining also the ones that are close enough for one pass to be cheaper than two.
+    // Combines the bounds that are close enough for one pass over the queue to be cheaper than
+    // two, the cheapest pairs first. The areas may overlap: each is composed from the bottom,
+    // which must be opaque (the back buffer is stale there anyway), so composing a pixel twice
+    // gives the same result. Combining every overlapping pair instead could grow a bounding box
+    // over most of the screen, e.g. when the cursor touches a changed area far from another one.
     void SoftwareCompositor::MergeBounds(std::vector<DrawingBound>& bounds)
     {
         static constexpr int64_t mergeSlack = 64 * 64; // extra pixels worth saving a pass over the queue
@@ -201,29 +204,35 @@ namespace grvl {
                 .endY = std::max(a.endY, b.endY),
             };
         };
+        // Pixels composed in addition to the two areas (counting their overlap once)
+        auto cost = [&](const DrawingBound& a, const DrawingBound& b) {
+            const DrawingBound common = a.intersection(b);
+            const int64_t shared = common.Width() > 0 && common.Height() > 0 ? area(common) : 0;
+            return area(unite(a, b)) - (area(a) + area(b) - shared);
+        };
 
         bounds.erase(std::remove_if(bounds.begin(), bounds.end(),
                                     [](const DrawingBound& b) { return b.Width() <= 0 || b.Height() <= 0; }),
                      bounds.end());
 
-        bool merged = true;
-        while(merged) {
-            merged = false;
-            for(size_t i = 0; i < bounds.size() && !merged; i++) {
+        while(bounds.size() > 1) {
+            int64_t bestCost = INT64_MAX;
+            size_t bestI = 0, bestJ = 0;
+            for(size_t i = 0; i < bounds.size(); i++) {
                 for(size_t j = i + 1; j < bounds.size(); j++) {
-                    const DrawingBound common = bounds[i].intersection(bounds[j]);
-                    const DrawingBound united = unite(bounds[i], bounds[j]);
-                    const bool overlap = common.Width() > 0 && common.Height() > 0;
-
-                    if(overlap || area(united) - area(bounds[i]) - area(bounds[j]) <= mergeSlack
-                       || bounds.size() > maxBounds) {
-                        bounds[i] = united;
-                        bounds.erase(bounds.begin() + j);
-                        merged = true;
-                        break;
+                    const int64_t c = cost(bounds[i], bounds[j]);
+                    if(c < bestCost) {
+                        bestCost = c;
+                        bestI = i;
+                        bestJ = j;
                     }
                 }
             }
+            if(bestCost > mergeSlack && bounds.size() <= maxBounds) {
+                break;
+            }
+            bounds[bestI] = unite(bounds[bestI], bounds[bestJ]);
+            bounds.erase(bounds.begin() + bestJ);
         }
     }
 
