@@ -143,7 +143,7 @@ namespace grvl {
         }
 
         const uintptr_t outPositionOffset = (curBounds.startY * width + curBounds.startX) * GetFormatStride(format);
-        const uintptr_t inPositionOffset = ((curBounds.startY - swState.GetY()) * swState.GetWidth() + curBounds.startX - swState.GetX()) * GetFormatStride(format);
+        const uintptr_t inPositionOffset = ((curBounds.startY - swState.GetY()) * swState.GetWidth() + curBounds.startX - swState.GetX()) * GetFormatStride(swState.GetFormat());
 
         if(swState.IsSingleColor()) {
             grvl::Callbacks()->fill(
