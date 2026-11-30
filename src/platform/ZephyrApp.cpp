@@ -2,6 +2,8 @@
 #include <grvl/Manager.h>
 #include <grvl/platform/Dma2d.h>
 #include <grvl/platform/ZephyrApp.h>
+
+#include "../render/SoftwareCompositor.h"
 #include <zephyr/dt-bindings/input/input-event-codes.h>
 #include <zephyr/logging/log.h>
 
@@ -80,6 +82,13 @@ namespace grvl {
         display_device = display;
     }
 
+    ZephyrApp::ZephyrApp(const device* display, std::array<uint8_t*, 2> framebuffers, bool sideways)
+        : Application(0, 0, sideways)
+        , app_framebuffers(framebuffers)
+    {
+        display_device = display;
+    }
+
     ZephyrApp::~ZephyrApp()
     {
     }
@@ -121,7 +130,13 @@ namespace grvl {
         }
 
         Dma2dInit();
-        Manager::Initialize(width, height, bpp, sideways);
+        if(app_framebuffers[0] != nullptr && app_framebuffers[1] != nullptr) {
+            const Format format = bpp == 2 ? Format::RGB565 : bpp == 4 ? Format::XRGB8888 : Format::RGB888;
+            Manager::Initialize(width, height,
+                                std::make_unique<SoftwareCompositor>(width, height, format, app_framebuffers));
+        } else {
+            Manager::Initialize(width, height, bpp, sideways);
+        }
         return true;
     }
 

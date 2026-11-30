@@ -3,6 +3,7 @@
 
 #include <grvl/platform/Application.h>
 
+#include <array>
 #include <cstdint>
 
 #include <zephyr/device.h>
@@ -32,6 +33,8 @@ namespace grvl {
         const device* display_device;
         display_buffer_descriptor display_descriptor;
         bool frame_drawn = true;
+        /// Framebuffers supplied by the application, allocated by grvl when null
+        std::array<uint8_t*, 2> app_framebuffers {};
 
         bool InitDisplay(const device* display);
 
@@ -42,6 +45,9 @@ namespace grvl {
         void HandleInput(input_event* evt);
 
         ZephyrApp(const device* display, bool rotate_sideways = false);
+        /// Use the given framebuffers (each width * height * bytes per pixel of the display),
+        /// e.g. to keep them in a different memory than the heap.
+        ZephyrApp(const device* display, std::array<uint8_t*, 2> framebuffers, bool rotate_sideways = false);
         ~ZephyrApp() override;
 
         void Render() override;
