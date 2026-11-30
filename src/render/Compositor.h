@@ -78,6 +78,16 @@ namespace grvl {
         virtual void EnqueueDrawingBoundPop() = 0;
         virtual void WaitForQueue() = 0;
         virtual void FinishFrame() = 0;
+
+        /**
+         * Compositors may only redraw the parts of the frame that changed since the
+         * frame that is in the buffer being drawn. Anything drawn into the framebuffer
+         * outside of the queue (e.g. with GetFramebufferPainter()) has to be reported
+         * here, before WaitForQueue() of the frame, so that the area is recomposed.
+         */
+        virtual void Invalidate(const DrawingBound& bound) { }
+        /// Recompose the whole framebuffer(s), e.g. after their contents were changed directly.
+        virtual void InvalidateAll() { }
         [[nodiscard]] virtual Painter& GetFramebufferPainter() = 0;
         virtual Format GetMainFormat() const = 0;
         virtual Vec2i32 GetSize() const = 0;

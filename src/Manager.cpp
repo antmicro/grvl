@@ -670,6 +670,7 @@ namespace grvl {
     void Manager::SetRenderCallback(const std::function<void(Painter&)>& callback)
     {
         this->render_callback = callback;
+        this->has_render_callback = static_cast<bool>(callback);
     }
 
     Font* Manager::GetFontFromContainer(const std::string& name) const
@@ -1103,11 +1104,29 @@ namespace grvl {
             compositor->Enqueue(*debugDotRastState);
         }
 
+        // Drawn directly into the framebuffer, outside of the compositor's queue.
+        if(has_render_callback) {
+            compositor->InvalidateAll();
+        }
+        if(perf.overlay != Performance::NONE) {
+            compositor->Invalidate({ 0, 0, static_cast<int32_t>(width), OverlayHeight() });
+        }
+
         compositor->WaitForQueue();
         render_callback(compositor->GetFramebufferPainter());
         DrawOverlay();
         compositor->FinishFrame();
         flips++;
+    }
+
+    static constexpr int32_t OVERLAY_FIRST_LINE_Y = 20;
+    static constexpr int32_t OVERLAY_LINE_HEIGHT = 20;
+
+    int32_t Manager::OverlayHeight() const
+    {
+        // Up to 4 lines in the minimal overlay, 6 more in the full one, see DrawOverlay()
+        const int32_t lines = perf.overlay == Performance::MINIMAL ? 4 : 10;
+        return OVERLAY_FIRST_LINE_Y + (lines + 1) * OVERLAY_LINE_HEIGHT;
     }
 
     void Manager::DrawOverlay()
@@ -1127,10 +1146,10 @@ namespace grvl {
         const uint32_t fg = Color { 200, 200, 255, 255 }.pack(Format::ARGB8888);
         const uint32_t bg = Color { 0, 0, 0, 20 }.pack(Format::ARGB8888);
 
-        int32_t y = 20;
+        int32_t y = OVERLAY_FIRST_LINE_Y;
         auto drawLine = [&](const std::string& text) {
             compositor->GetFramebufferPainter().DrawString(font, 4, y, text, fg, bg);
-            y += 20;
+            y += OVERLAY_LINE_HEIGHT;
         };
 
         const float ns_to_ms = 1.0 / 1000'000.0;
@@ -1887,6 +1906,7 @@ namespace grvl {
 
             fbPtr = swCompositor->GetFramebufferPointer(1);
             std::fill(fbPtr, fbPtr + fbSize, 0x00);
+            swCompositor->InvalidateAll();
         } else {
             Log(ERROR, "Clearing buffers of a compositor which is not SoftwareCompositor is not supported.");
         }

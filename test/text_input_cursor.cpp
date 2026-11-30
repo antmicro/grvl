@@ -228,13 +228,14 @@ TEST_CASE("TextInput cursor: blinks on and off", "[component][cursor]")
     // between renders would also restart it; redraw the same manager instead.
     Manager& manager = Manager::GetInstance();
 
+    // ClearBuffers() also tells the compositor to redraw everything, not only what changed
     fakeClock = TextInput::CURSOR_BLINK_PERIOD_MS + 10;
-    framebuffer.assign(framebuffer.size(), 0);
+    manager.ClearBuffers();
     manager.Draw();
     REQUIRE(CountCursorPixels() == 0);
 
     fakeClock = 2 * TextInput::CURSOR_BLINK_PERIOD_MS + 10;
-    framebuffer.assign(framebuffer.size(), 0);
+    manager.ClearBuffers();
     manager.Draw();
     REQUIRE(CountCursorPixels() > 0);
 }
@@ -247,7 +248,7 @@ TEST_CASE("TextInput cursor: cursorBlink=false stays lit", "[component][cursor]"
 
     for(uint64_t t : { 0ull, 600ull, 1200ull, 1800ull }) {
         fakeClock = t;
-        framebuffer.assign(framebuffer.size(), 0);
+        manager.ClearBuffers();
         manager.Draw();
         REQUIRE(CountCursorPixels() > 0);
     }
@@ -260,12 +261,12 @@ TEST_CASE("TextInput cursor: typing restarts the blink cycle", "[component][curs
     Manager& manager = Manager::GetInstance();
 
     fakeClock = TextInput::CURSOR_BLINK_PERIOD_MS + 10;
-    framebuffer.assign(framebuffer.size(), 0);
+    manager.ClearBuffers();
     manager.Draw();
     REQUIRE(CountCursorPixels() == 0); // in the dark half of the cycle
 
     input->AddCharacter('c');
-    framebuffer.assign(framebuffer.size(), 0);
+    manager.ClearBuffers();
     manager.Draw();
     REQUIRE(CountCursorPixels() > 0); // typing made it visible again
 }

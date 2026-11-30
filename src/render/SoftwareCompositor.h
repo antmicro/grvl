@@ -20,8 +20,9 @@
 #include "Compositor.h"
 #include "SoftwareRasterizerState.h"
 #include <memory>
-#include <queue>
+#include <stack>
 #include <variant>
+#include <vector>
 
 namespace grvl {
     class SoftwareCompositor final : public Compositor {
@@ -64,6 +65,8 @@ namespace grvl {
         }
 
         void FinishFrame() override;
+        void Invalidate(const DrawingBound& bound) override;
+        void InvalidateAll() override;
 
         [[nodiscard]] std::string GetDebugString() const override;
 
@@ -85,13 +88,47 @@ namespace grvl {
             DrawingBound,
             DrawingBoundPop>;
 
-        void ProcessQueueItem();
+        // What a queued state puts on the screen, compared between frames to find
+        // the damaged areas.
+        struct DrawRecord {
+            DrawingBound bound; // on-screen area, after clipping
+            int32_t x, y; // position of the state
+            uint64_t content; // color, pointer to read-only pixels or ID of the state
+            uint32_t version;
+            uint8_t kind;
+
+            bool operator==(const DrawRecord& r) const
+            {
+                return bound == r.bound && x == r.x && y == r.y && content == r.content
+                    && version == r.version && kind == r.kind;
+            }
+        };
+
+        void ProcessQueueItem(const QueueItem& item);
         void ProcessRasterizerState(const RasterizerState& state);
+        void ResetBoundsStack(const DrawingBound& bound);
         void ResetBoundsStack();
         [[nodiscard]] const DrawingBound& BoundsStackTop() const;
+        [[nodiscard]] DrawingBound Screen() const { return { 0, 0, width, height }; }
 
-        std::queue<QueueItem> queue;
+        void CollectRecords();
+        bool FindDamage(std::vector<DrawingBound>& damage) const;
+        static void MergeBounds(std::vector<DrawingBound>& bounds);
+
+        std::vector<QueueItem> queue;
         std::stack<DrawingBound> boundsStack;
+
+        std::vector<DrawRecord> records, previousRecords;
+        // Damage of the previous frame (vs. the one before it). The buffer being drawn
+        // holds the frame before the previous one, so it needs to be redrawn too.
+        std::vector<DrawingBound> previousDamage;
+        // Damage reported with Invalidate() for the current frame.
+        std::vector<DrawingBound> externalDamage;
+        // Frames to fully redraw, while the contents of the buffers are unknown.
+        int fullRedraws { 2 };
+        // Statistics of the last frame, for the debug string.
+        size_t redrawnPixels { 0 };
+        size_t redrawnAreas { 0 };
         int32_t width {}, height {};
         Format format {};
         std::variant< // The framebuffers are either

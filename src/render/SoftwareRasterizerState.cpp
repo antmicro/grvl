@@ -61,6 +61,9 @@ namespace grvl {
 
     Painter& SoftwareRasterizerState::GetRasterizer()
     {
+        // The caller may draw, the contents can no longer be assumed unchanged.
+        version++;
+
         if(std::holds_alternative<const uint8_t*>(pixelData)) {
             // If we don't own the pixel data and the rasterizer is requested make a copy and make the data owned.
             const size_t fbSize = static_cast<size_t>(GetFormatStride(format)) * GetWidth() * GetHeight();

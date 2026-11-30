@@ -54,6 +54,11 @@ namespace grvl {
             return std::get<uint32_t>(pixelData);
         }
 
+        [[nodiscard]] bool OwnsPixelData() const
+        {
+            return std::holds_alternative<std::unique_ptr<uint8_t[]>>(pixelData);
+        }
+
         [[nodiscard]] bool IsSingleColor() const
         {
             return std::holds_alternative<uint32_t>(pixelData);
@@ -84,6 +89,18 @@ namespace grvl {
             return format;
         }
 
+        // Identifies the pixel contents for damage tracking: a state's own buffer is
+        // considered modified whenever its rasterizer is requested.
+        [[nodiscard]] uint64_t GetContentId() const
+        {
+            return id;
+        }
+
+        [[nodiscard]] uint32_t GetContentVersion() const
+        {
+            return version;
+        }
+
     private:
         int32_t x, y, width, height; // TODO: Use DrawingBound.
         Format format;
@@ -93,6 +110,14 @@ namespace grvl {
         //   - not owned, read only (const uint8_t*).
         std::variant<uint32_t, std::unique_ptr<uint8_t[]>, const uint8_t*> pixelData;
         SoftwareRasterizer rasterizer;
+        uint64_t id { NextId() };
+        uint32_t version { 0 };
+
+        static uint64_t NextId()
+        {
+            static uint64_t next = 0;
+            return ++next;
+        }
     };
 }
 

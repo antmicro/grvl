@@ -16,6 +16,8 @@
 
 #include "SoftwareCompositor.h"
 #include "SoftwareRasterizerState.h"
+#include <algorithm>
+#include <functional>
 #include <grvl/grvl.h>
 #include <grvl/render/SoftwareRasterizer.h>
 
@@ -44,29 +46,218 @@ namespace grvl {
 
     void SoftwareCompositor::Enqueue(const RasterizerState& state)
     {
-        queue.push(state);
+        queue.emplace_back(std::cref(state));
     }
 
     void SoftwareCompositor::EnqueueDrawingBound(const DrawingBound& bound)
     {
-        queue.push(bound);
+        queue.emplace_back(bound);
     }
 
     void SoftwareCompositor::EnqueueDrawingBoundPop()
     {
-        queue.push(DrawingBoundPop {});
+        queue.emplace_back(DrawingBoundPop {});
+    }
+
+    void SoftwareCompositor::Invalidate(const DrawingBound& bound)
+    {
+        const DrawingBound clipped = Screen().intersection(bound);
+        if(clipped.Width() > 0 && clipped.Height() > 0) {
+            externalDamage.push_back(clipped);
+        }
+    }
+
+    void SoftwareCompositor::InvalidateAll()
+    {
+        fullRedraws = 2;
+    }
+
+    // Damage tracking
+    //
+    // Every frame the whole scene is enqueued, but only the areas where it differs
+    // from the contents of the buffer being drawn (two frames old, the buffers are
+    // swapped every frame) are composed. The queued states are summarized as
+    // DrawRecords and compared with the ones of the previous frame: the areas of
+    // records that appeared or disappeared are damaged. The queue is then replayed
+    // once per damaged area, clipped to it, so the result is the same as composing
+    // the whole frame.
+
+    void SoftwareCompositor::CollectRecords()
+    {
+        records.clear();
+        ResetBoundsStack();
+
+        for(const QueueItem& item : queue) {
+            if(const auto* bound = std::get_if<DrawingBound>(&item)) {
+                boundsStack.push(boundsStack.top().intersection(*bound));
+                continue;
+            }
+
+            if(std::holds_alternative<DrawingBoundPop>(item)) {
+                if(boundsStack.size() > 1) {
+                    boundsStack.pop();
+                }
+                continue;
+            }
+
+            const auto& state = dynamic_cast<const SoftwareRasterizerState&>(
+                std::get<std::reference_wrapper<const RasterizerState>>(item).get());
+            const DrawingBound bound = boundsStack.top().intersection({
+                .startX = state.GetX(),
+                .startY = state.GetY(),
+                .endX = state.GetX() + state.GetWidth(),
+                .endY = state.GetY() + state.GetHeight(),
+            });
+
+            if(bound.Width() <= 0 || bound.Height() <= 0) {
+                continue;
+            }
+
+            DrawRecord record {
+                .bound = bound,
+                .x = state.GetX(),
+                .y = state.GetY(),
+                .content = 0,
+                .version = 0,
+                .kind = 0,
+            };
+
+            if(state.IsSingleColor()) {
+                record.kind = 1;
+                record.content = state.GetSingleColor();
+            } else if(state.OwnsPixelData()) {
+                record.kind = 2;
+                record.content = state.GetContentId();
+                record.version = state.GetContentVersion();
+            } else {
+                // Read-only pixels (e.g. image contents) never change.
+                record.kind = 3;
+                // The format and the width (stride) tell how the pixels are read.
+                record.content = reinterpret_cast<uintptr_t>(state.GetPixelData()) ^ (uint64_t(state.GetFormat()) << 56);
+                record.version = state.GetWidth();
+            }
+
+            records.push_back(record);
+        }
+    }
+
+    // Returns false if the damage cannot be determined (the whole frame has to be redrawn).
+    bool SoftwareCompositor::FindDamage(std::vector<DrawingBound>& damage) const
+    {
+        std::vector<bool> matched(previousRecords.size(), false);
+        size_t searchFrom = 0;
+        int lastMatch = -1;
+
+        for(const DrawRecord& record : records) {
+            int match = -1;
+
+            // Usually the scene is the same as before: look from where the last match was first.
+            for(size_t n = 0; n < previousRecords.size(); n++) {
+                const size_t i = (searchFrom + n) % previousRecords.size();
+                if(!matched[i] && previousRecords[i] == record) {
+                    match = static_cast<int>(i);
+                    break;
+                }
+            }
+
+            if(match < 0) {
+                damage.push_back(record.bound);
+                continue;
+            }
+
+            // A state that is unchanged but now drawn in a different order relative to
+            // the others could change the result where they overlap.
+            if(match < lastMatch) {
+                return false;
+            }
+
+            matched[match] = true;
+            lastMatch = match;
+            searchFrom = match + 1;
+        }
+
+        for(size_t i = 0; i < previousRecords.size(); i++) {
+            if(!matched[i]) {
+                damage.push_back(previousRecords[i].bound);
+            }
+        }
+
+        return true;
+    }
+
+    // Merges the bounds so they do not overlap (each area must be composed only once),
+    // combining also the ones that are close enough for one pass to be cheaper than two.
+    void SoftwareCompositor::MergeBounds(std::vector<DrawingBound>& bounds)
+    {
+        static constexpr int64_t mergeSlack = 64 * 64; // extra pixels worth saving a pass over the queue
+        static constexpr size_t maxBounds = 16;
+
+        auto area = [](const DrawingBound& b) { return int64_t(b.Width()) * b.Height(); };
+        auto unite = [](const DrawingBound& a, const DrawingBound& b) {
+            return DrawingBound {
+                .startX = std::min(a.startX, b.startX),
+                .startY = std::min(a.startY, b.startY),
+                .endX = std::max(a.endX, b.endX),
+                .endY = std::max(a.endY, b.endY),
+            };
+        };
+
+        bounds.erase(std::remove_if(bounds.begin(), bounds.end(),
+                                    [](const DrawingBound& b) { return b.Width() <= 0 || b.Height() <= 0; }),
+                     bounds.end());
+
+        bool merged = true;
+        while(merged) {
+            merged = false;
+            for(size_t i = 0; i < bounds.size() && !merged; i++) {
+                for(size_t j = i + 1; j < bounds.size(); j++) {
+                    const DrawingBound common = bounds[i].intersection(bounds[j]);
+                    const DrawingBound united = unite(bounds[i], bounds[j]);
+                    const bool overlap = common.Width() > 0 && common.Height() > 0;
+
+                    if(overlap || area(united) - area(bounds[i]) - area(bounds[j]) <= mergeSlack
+                       || bounds.size() > maxBounds) {
+                        bounds[i] = united;
+                        bounds.erase(bounds.begin() + j);
+                        merged = true;
+                        break;
+                    }
+                }
+            }
+        }
     }
 
     void SoftwareCompositor::WaitForQueue()
     {
-        while(!boundsStack.empty()) {
-            boundsStack.pop();
-        }
-        boundsStack.push({ 0, 0, width, height });
+        CollectRecords();
 
-        while(!queue.empty()) {
-            ProcessQueueItem();
+        std::vector<DrawingBound> damage = std::move(externalDamage);
+        externalDamage.clear();
+
+        if(fullRedraws > 0 || !FindDamage(damage)) {
+            damage = { Screen() };
+            fullRedraws = std::max(fullRedraws - 1, 0);
         }
+
+        std::vector<DrawingBound> areas = damage;
+        areas.insert(areas.end(), previousDamage.begin(), previousDamage.end());
+        MergeBounds(areas);
+
+        redrawnPixels = 0;
+        redrawnAreas = areas.size();
+
+        for(const DrawingBound& area : areas) {
+            redrawnPixels += size_t(area.Width()) * area.Height();
+            ResetBoundsStack(area);
+            for(const QueueItem& item : queue) {
+                ProcessQueueItem(item);
+            }
+        }
+
+        queue.clear();
+        std::swap(records, previousRecords);
+        previousDamage = std::move(damage);
+        ResetBoundsStack();
     }
 
     [[nodiscard]] Painter& SoftwareCompositor::GetFramebufferPainter()
@@ -97,13 +288,12 @@ namespace grvl {
 
     [[nodiscard]] std::string SoftwareCompositor::GetDebugString() const
     {
-        return "Software Compositor";
+        return "Software Compositor (redrawn: " + std::to_string(redrawnPixels) + " px in "
+            + std::to_string(redrawnAreas) + " areas)";
     }
 
-    void SoftwareCompositor::ProcessQueueItem()
+    void SoftwareCompositor::ProcessQueueItem(const QueueItem& item)
     {
-        const QueueItem& item { queue.front() };
-
         if(std::holds_alternative<DrawingBound>(item)) {
             if(boundsStack.empty()) {
                 assert(false && "Bounds stack is empty when it should not be.");
@@ -111,7 +301,7 @@ namespace grvl {
             }
             boundsStack.push(boundsStack.top().intersection(std::get<DrawingBound>(item)));
         } else if(std::holds_alternative<DrawingBoundPop>(item)) {
-            if(!boundsStack.empty()) {
+            if(boundsStack.size() > 1) {
                 boundsStack.pop();
             } else {
                 assert(false && "Tried to pop bounds stack when its empty.");
@@ -119,8 +309,6 @@ namespace grvl {
         } else if(std::holds_alternative<std::reference_wrapper<const RasterizerState>>(item)) {
             ProcessRasterizerState(std::get<std::reference_wrapper<const RasterizerState>>(item));
         }
-
-        queue.pop();
     }
 
     void SoftwareCompositor::ProcessRasterizerState(const RasterizerState& state)
@@ -138,7 +326,7 @@ namespace grvl {
             .endY = swState.GetY() + swState.GetHeight()
         };
         const DrawingBound curBounds = BoundsStackTop().intersection(stateBounds);
-        if(!curBounds.Valid()) {
+        if(curBounds.Width() <= 0 || curBounds.Height() <= 0) {
             return;
         }
 
@@ -170,12 +358,17 @@ namespace grvl {
         }
     }
 
-    void SoftwareCompositor::ResetBoundsStack()
+    void SoftwareCompositor::ResetBoundsStack(const DrawingBound& bound)
     {
         while(!boundsStack.empty()) {
             boundsStack.pop();
         }
-        boundsStack.push({ 0, 0, width, height });
+        boundsStack.push(bound);
+    }
+
+    void SoftwareCompositor::ResetBoundsStack()
+    {
+        ResetBoundsStack(Screen());
     }
 
     [[nodiscard]] const SoftwareCompositor::DrawingBound& SoftwareCompositor::BoundsStackTop() const
