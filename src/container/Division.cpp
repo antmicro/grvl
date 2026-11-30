@@ -95,8 +95,10 @@ namespace grvl {
             // The background is more complex than just a chunk of color.
             // TODO: This part is optimizable, we don't really need to save every byte of the center
             // of the background rectangle.
+            // With an alpha channel, so the rounded corners stay transparent even when the
+            // framebuffer has none (e.g. RGB888).
             bgRastState = compositor.CreateState(
-                RenderX, RenderY, Width, Height, compositor.GetMainFormat());
+                RenderX, RenderY, Width, Height, Format::ARGB8888);
 
             if((BackgroundColor & 0xFF000000u) != 0 && BorderArcRadius > 0) {
                 bgRastState->GetRasterizer().FillRoundRectangle(
