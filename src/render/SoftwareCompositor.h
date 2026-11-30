@@ -105,6 +105,8 @@ namespace grvl {
         };
 
         void ProcessQueueItem(const QueueItem& item);
+        [[nodiscard]] size_t FindLastOpaqueCover(const DrawingBound& area);
+        [[nodiscard]] static bool IsOpaque(const RasterizerState& state);
         void ProcessRasterizerState(const RasterizerState& state);
         void ResetBoundsStack(const DrawingBound& bound);
         void ResetBoundsStack();

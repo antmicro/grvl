@@ -248,8 +248,16 @@ namespace grvl {
 
         for(const DrawingBound& area : areas) {
             redrawnPixels += size_t(area.Width()) * area.Height();
+
+            // Whatever is below an opaque state covering the whole area would be overwritten.
+            const size_t first = FindLastOpaqueCover(area);
+
             ResetBoundsStack(area);
-            for(const QueueItem& item : queue) {
+            for(size_t i = 0; i < queue.size(); i++) {
+                const QueueItem& item = queue[i];
+                if(i < first && std::holds_alternative<std::reference_wrapper<const RasterizerState>>(item)) {
+                    continue;
+                }
                 ProcessQueueItem(item);
             }
         }
@@ -290,6 +298,49 @@ namespace grvl {
     {
         return "Software Compositor (redrawn: " + std::to_string(redrawnPixels) + " px in "
             + std::to_string(redrawnAreas) + " areas)";
+    }
+
+    bool SoftwareCompositor::IsOpaque(const RasterizerState& state)
+    {
+        const auto& swState = dynamic_cast<const SoftwareRasterizerState&>(state);
+
+        return swState.IsSingleColor() || !GetFormatAlphaChannel(swState.GetFormat());
+    }
+
+    // Index of the last state in the queue that is opaque and covers the whole area
+    // (within the drawing bounds active at that point), 0 if there is none.
+    size_t SoftwareCompositor::FindLastOpaqueCover(const DrawingBound& area)
+    {
+        size_t last = 0;
+
+        ResetBoundsStack(area);
+        for(size_t i = 0; i < queue.size(); i++) {
+            const QueueItem& item = queue[i];
+
+            if(!std::holds_alternative<std::reference_wrapper<const RasterizerState>>(item)) {
+                ProcessQueueItem(item);
+                continue;
+            }
+
+            const auto& state = std::get<std::reference_wrapper<const RasterizerState>>(item).get();
+            const auto& swState = dynamic_cast<const SoftwareRasterizerState&>(state);
+            if(!IsOpaque(state)) {
+                continue;
+            }
+
+            const DrawingBound covered = BoundsStackTop().intersection({
+                .startX = swState.GetX(),
+                .startY = swState.GetY(),
+                .endX = swState.GetX() + swState.GetWidth(),
+                .endY = swState.GetY() + swState.GetHeight(),
+            });
+            if(covered.startX == area.startX && covered.startY == area.startY
+               && covered.endX == area.endX && covered.endY == area.endY) {
+                last = i;
+            }
+        }
+
+        return last;
     }
 
     void SoftwareCompositor::ProcessQueueItem(const QueueItem& item)
