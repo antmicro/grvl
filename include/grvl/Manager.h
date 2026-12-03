@@ -435,7 +435,15 @@ namespace grvl {
         /// This is unaffected by calls to ScheduleRedraw().
         uint64_t GetLastInputTimestamp();
 
+        /// Called on each key press (touch false) and on each start of a
+        /// touch or click (touch true, at x, y), before it gets handled.
+        /// Pointer moves and key releases don't call it.
+        using InputListener = std::function<void(bool touch, int32_t x, int32_t y)>;
+        void SetInputListener(const InputListener& listener);
+
     private:
+        InputListener inputListener;
+
         Manager(uint32_t width, uint32_t height, Painter* rasterizer);
 
         [[deprecated]]

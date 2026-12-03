@@ -1037,6 +1037,11 @@ namespace grvl {
         last_input_timestamp.store(grvl::Callbacks()->get_timestamp());
     }
 
+    void Manager::SetInputListener(const InputListener& listener)
+    {
+        inputListener = listener;
+    }
+
     uint64_t Manager::GetLastInputTimestamp()
     {
         return last_input_timestamp.load();
@@ -1283,6 +1288,9 @@ namespace grvl {
 
         if((previousTouchState != touched) || (previousX != touchX) || (previousY != touchY)) {
             MarkUserActivity();
+            if(touched && !previousTouchState && inputListener) {
+                inputListener(true, touchX, touchY);
+            }
 
             this->previousX = touchX;
             this->previousY = touchY;
@@ -1343,6 +1351,9 @@ namespace grvl {
         }
 
         MarkUserActivity();
+        if(pressed && inputListener) {
+            inputListener(false, 0, 0);
+        }
 
         // Preserve full SDL key symbols; only strip the legacy modifier bits.
         const uint32_t codeWithoutModifiers = code & ~uint32_t(0x1C00);
