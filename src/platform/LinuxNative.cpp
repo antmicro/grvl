@@ -666,7 +666,7 @@ namespace grvl {
     bool LinuxNativeApp::TryUsingDriver(const char* path, uint16_t width, uint16_t height, uint32_t refresh, int requested_connector_id)
     {
         if(path != nullptr && (strlen(path) != 0)) {
-            int fh = open(path, O_RDWR);
+            int fh = open(path, O_RDWR | O_CLOEXEC);
 
             if(fh < 0) {
                 Log(ERROR, "Failed to open device '%s'!", path);
