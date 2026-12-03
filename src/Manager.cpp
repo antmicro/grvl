@@ -1347,48 +1347,69 @@ namespace grvl {
         // Preserve full SDL key symbols; only strip the legacy modifier bits.
         const uint32_t codeWithoutModifiers = code & ~uint32_t(0x1C00);
 
-        if(pressed && !keyActive) { // Press
-            KeyMappingMap::const_iterator searchKey = KeyMappingContainer.find(code);
-            // Explicit full-width mappings win. An explicit legacy SDL binding
-            // still overrides a backend default, but defaults never act as aliases.
-            if(legacyCode != 0 && (searchKey == KeyMappingContainer.end() || searchKey->second.isDefault)) {
-                auto legacyKey = KeyMappingContainer.find(legacyCode);
-                if(legacyKey != KeyMappingContainer.end() && !legacyKey->second.isDefault) {
-                    searchKey = legacyKey;
-                }
+        if(!pressed) {
+            if(keyActive && codeWithoutModifiers == activeKeyCode) {
+                ReleaseActiveKey();
             }
-            // Check without modifiers if not found with modifiers
-            if(searchKey == KeyMappingContainer.end()) {
-                searchKey = KeyMappingContainer.find(codeWithoutModifiers);
-            }
-
-            if(searchKey != KeyMappingContainer.end() && activeKey.name != searchKey->second.name) {
-                KeyData selected = searchKey->second;
-                Key::KeyState state = ActiveScreen->PressKey(selected.name.c_str());
-
-                // Preserve the dedicated kp_enter mapping when the application uses it,
-                // but let existing <key id="enter"> handlers accept keypad Enter too.
-                if(state == Key::NA && selected.name == "kp_enter") {
-                    auto enter = KeyMappingContainer.find(code == codeWithoutModifiers ? code : codeWithoutModifiers);
-                    (void)enter; // Only the logical name matters for the fallback.
-                    state = ActiveScreen->PressKey("enter");
-                    if(state != Key::NA) {
-                        selected.name = "enter";
-                    }
-                }
-                if(state != Key::NA) {
-                    activeKey = selected;
-                    activeKeyCode = codeWithoutModifiers;
-                    keyActive = true;
-                    KeyPressTimestamp = grvl::Callbacks()->get_timestamp();
-                }
-            }
-        } else if(!pressed && keyActive && codeWithoutModifiers == activeKeyCode) { // Release
-            ActiveScreen->ReleaseKey(activeKey.name.c_str());
-            activeKey.name = "";
-            keyActive = false;
-            longPressActive = false;
+            // Releases of keys that are no longer active (e.g. taken over by
+            // a newer key press) are ignored.
+            return;
         }
+
+        // Auto-repeat of the held key: long presses are timed by MainLoopIteration()
+        if(keyActive && codeWithoutModifiers == activeKeyCode) {
+            return;
+        }
+
+        KeyMappingMap::const_iterator searchKey = KeyMappingContainer.find(code);
+        // Explicit full-width mappings win. An explicit legacy SDL binding
+        // still overrides a backend default, but defaults never act as aliases.
+        if(legacyCode != 0 && (searchKey == KeyMappingContainer.end() || searchKey->second.isDefault)) {
+            auto legacyKey = KeyMappingContainer.find(legacyCode);
+            if(legacyKey != KeyMappingContainer.end() && !legacyKey->second.isDefault) {
+                searchKey = legacyKey;
+            }
+        }
+        // Check without modifiers if not found with modifiers
+        if(searchKey == KeyMappingContainer.end()) {
+            searchKey = KeyMappingContainer.find(codeWithoutModifiers);
+        }
+        if(searchKey == KeyMappingContainer.end()) {
+            return;
+        }
+        KeyData selected = searchKey->second;
+        // Preserve the dedicated kp_enter mapping when the application uses it,
+        // but let existing <key id="enter"> handlers accept keypad Enter too.
+        if(selected.name == "kp_enter" && !ActiveScreen->HasKey(selected.name.c_str())) {
+            selected.name = "enter";
+        }
+        // Keys the screen doesn't handle (e.g. modifiers) must not capture
+        // the active key slot, nor release the held key.
+        if(!ActiveScreen->HasKey(selected.name.c_str())) {
+            return;
+        }
+
+        // The last pressed key wins, like keyboard auto-repeat does: a key
+        // pressed before the previous one got released must not be lost
+        // (fast typing, games). The held key is released first, so that its
+        // onRelease comes before the new onPress.
+        if(keyActive) {
+            ReleaseActiveKey();
+        }
+
+        ActiveScreen->PressKey(selected.name.c_str());
+        activeKey = selected;
+        activeKeyCode = codeWithoutModifiers;
+        keyActive = true;
+        KeyPressTimestamp = grvl::Callbacks()->get_timestamp();
+    }
+
+    void Manager::ReleaseActiveKey()
+    {
+        ActiveScreen->ReleaseKey(activeKey.name.c_str());
+        activeKey.name = "";
+        keyActive = false;
+        longPressActive = false;
     }
 
     Key::KeyState Manager::PressKey(const char* id)

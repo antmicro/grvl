@@ -112,6 +112,8 @@ namespace grvl {
         virtual void PrepareToClose() = 0;
         virtual void CheckPlacement() = 0;
 
+        /// Whether the view has a <key> with the given id (without triggering it).
+        bool HasKey(const char* id);
         Key::KeyState PressKey(const char* id);
         Key::KeyState ReleaseKey(const char* id);
         Key::KeyState LongPressKey(const char* id);

@@ -516,6 +516,7 @@ namespace grvl {
         // XML private
         void ParseGuiConfiguration(XmlElement ConfigNode);
         void ParseKeypadMapping(XmlElement KeypadNode);
+        void ReleaseActiveKey();
         void ParseStylesheet(XmlElement stylesheet);
         void ParseFontStyles(XmlElement stylesheet);
         void ParseScripts(XmlElement scripts);

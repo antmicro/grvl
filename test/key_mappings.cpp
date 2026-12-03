@@ -245,3 +245,68 @@ TEST_CASE("LinuxNative standard keyboard defaults", "[keyboard][linuxnative]")
     CheckDefaults(grvl::InstallLinuxNativeKeyMappings, mappings);
 }
 #endif
+
+TEST_CASE("A key pressed while another one is held takes over", "[keyboard]")
+{
+    KeyboardFixture fixture;
+    fixture.manager().AddKeyMappingToContainer(1, "a", 100);
+    fixture.manager().AddKeyMappingToContainer(2, "b", 100);
+    fixture.manager().AddKeyMappingToContainer(3, "unhandled", 100);
+    fixture.Load(R"XML(
+        <doc><customView id="home">
+            <key id="a" onPress="Record('a')" onRelease="Record('a released')" onLongPress="Record('a long')"/>
+            <key id="b" onPress="Record('b')" onRelease="Record('b released')" onLongPress="Record('b long')"/>
+        </customView></doc>
+    )XML");
+
+    SECTION("Rolled key presses are not lost, the held key is released first")
+    {
+        fixture.Key(true, 1);
+        fixture.Key(true, 2);
+        REQUIRE(events == std::vector<std::string> { "a", "a released", "b" });
+        // The release of the taken over key is ignored
+        fixture.Key(false, 1);
+        REQUIRE(events.size() == 3);
+        fixture.Key(false, 2);
+        REQUIRE(events.back() == "b released");
+    }
+
+    SECTION("The long press timing follows the new key")
+    {
+        fixture.Key(true, 1);
+        now += 400;
+        fixture.manager().MainLoopIteration();
+        fixture.Key(true, 2);
+        now += 200;
+        fixture.manager().MainLoopIteration();
+        REQUIRE(events.back() == "b");
+        now += 301;
+        fixture.manager().MainLoopIteration();
+        REQUIRE(events.back() == "b long");
+        fixture.Key(false, 2);
+    }
+
+    SECTION("Auto-repeat of the held key does not press it again")
+    {
+        fixture.Key(true, 1);
+        fixture.Key(true, 1);
+        fixture.Key(true, 1);
+        REQUIRE(events == std::vector<std::string> { "a" });
+        fixture.Key(false, 1);
+        fixture.Key(true, 1);
+        REQUIRE(events == std::vector<std::string> { "a", "a released", "a" });
+    }
+
+    SECTION("A key the screen does not handle does not release the held key")
+    {
+        fixture.Key(true, 1);
+        fixture.Key(true, 3);
+        fixture.Key(false, 3);
+        REQUIRE(events == std::vector<std::string> { "a" });
+        now += 501;
+        fixture.manager().MainLoopIteration();
+        REQUIRE(events.back() == "a long");
+        fixture.Key(false, 1);
+        REQUIRE(events.back() == "a released");
+    }
+}

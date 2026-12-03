@@ -121,6 +121,16 @@ namespace grvl {
         KeyCollection.push_back(key);
     }
 
+    bool AbstractView::HasKey(const char* id)
+    {
+        for(auto& key : KeyCollection) {
+            if(strcmp(key.GetID(), id) == 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     Key::KeyState AbstractView::PressKey(const char* id)
     {
         for(uint32_t i = 0; i < KeyCollection.size(); i++) {
