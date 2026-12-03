@@ -38,6 +38,7 @@ namespace grvl {
         void FillEllipse(int32_t x, int32_t y, int32_t width, int32_t height, uint32_t color) const override;
         void DrawImage(int16_t x, int16_t y, const ImageContent* image, uint32_t frame = 0) const override;
         void DrawLine(int16_t x1, int16_t y1, int16_t x2, int16_t y2, uint32_t color) const override;
+        void DrawLine(float x1, float y1, float x2, float y2, uint32_t color, float width) const override;
         void DrawVLine(int32_t Xpos, int32_t Ypos, int32_t Length, uint32_t text_color) const override;
         void DrawGradientVLine(int16_t x1, int16_t y1, int16_t y2, uint32_t startingColor, uint32_t endingColor, float startingValue) const override;
         void DrawHLine(int32_t x, int32_t y, int32_t length, uint32_t color) const override;

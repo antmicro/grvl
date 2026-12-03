@@ -127,6 +127,10 @@ namespace grvl {
         /// Draw 1-pixel wide line between two points
         virtual void DrawLine(int16_t x1, int16_t y1, int16_t x2, int16_t y2, uint32_t color) const = 0;
 
+        /// Draw line of the given width between two points, with antialiased
+        /// edges and flat ends
+        virtual void DrawLine(float x1, float y1, float x2, float y2, uint32_t color, float width) const = 0;
+
         /// Draw 1-pixel wide vertical line
         virtual void DrawVLine(int32_t x, int32_t y, int32_t length, uint32_t color) const = 0;
 

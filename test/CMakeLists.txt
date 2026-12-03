@@ -17,6 +17,7 @@ add_executable(tests
     key_mappings.cpp
     xml.cpp
     image.cpp
+    draw_line.cpp
 )
 
 target_link_libraries(tests PRIVATE grvl Catch2::Catch2WithMain)

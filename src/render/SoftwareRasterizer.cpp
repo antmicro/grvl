@@ -22,6 +22,7 @@
 #include <grvl/component/Image.h>
 #include <grvl/container/AbstractView.h>
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <string>
@@ -744,6 +745,62 @@ namespace grvl {
         } else {
             ax = ptr + bytes * (((GetXSize() - Xpos - Length) * GetYSize()) + Ypos);
             DmaFill(ax, 1, Length, (GetYSize() - 1), text_color, pixel_format);
+        }
+    }
+
+    void SoftwareRasterizer::DrawLine(float x1, float y1, float x2, float y2, uint32_t color, float width) const
+    {
+        if(IsColorTransparent(color) || width <= 0) {
+            return;
+        }
+
+        const float halfWidth = width / 2;
+        // Horizontal and vertical lines are rectangles
+        if(std::abs(x1 - x2) < 0.5f) {
+            FillRectangle(std::lround(x1 - halfWidth), std::lround(std::min(y1, y2)), std::lround(width),
+                          std::lround(std::abs(y2 - y1)), color);
+            return;
+        }
+        if(std::abs(y1 - y2) < 0.5f) {
+            FillRectangle(std::lround(std::min(x1, x2)), std::lround(y1 - halfWidth), std::lround(std::abs(x2 - x1)),
+                          std::lround(width), color);
+            return;
+        }
+
+        // Scanline fill of the rectangle around the segment
+        const float length = std::hypot(x2 - x1, y2 - y1);
+        const float nx = -(y2 - y1) / length * halfWidth;
+        const float ny = (x2 - x1) / length * halfWidth;
+        const float px[4] = { x1 + nx, x2 + nx, x2 - nx, x1 - nx };
+        const float py[4] = { y1 + ny, y2 + ny, y2 - ny, y1 - ny };
+        const int32_t top = std::max<int32_t>(std::floor(*std::min_element(py, py + 4)), CurrentDrawingBoundsStartY());
+        const int32_t bottom = std::min<int32_t>(std::ceil(*std::max_element(py, py + 4)), CurrentDrawingBoundsEndY());
+        for(int32_t y = top; y < bottom; y++) {
+            const float yc = y + 0.5f;
+            float left = INFINITY;
+            float right = -INFINITY;
+            for(int i = 0; i < 4; i++) {
+                const int j = (i + 1) % 4;
+                if((py[i] <= yc && yc < py[j]) || (py[j] <= yc && yc < py[i])) {
+                    const float x = px[i] + (yc - py[i]) * (px[j] - px[i]) / (py[j] - py[i]);
+                    left = std::min(left, x);
+                    right = std::max(right, x);
+                }
+            }
+            if(right - left < 1) {
+                continue;
+            }
+            // Fully covered pixels, then the partly covered ones at both ends,
+            // blended by how much of them is covered. DrawAntialiasedPixel()
+            // spreads the color over two pixels, the other one is a fully
+            // covered one, which keeps its color.
+            const int32_t first = std::max<int32_t>(std::floor(left) + 1, CurrentDrawingBoundsStartX());
+            const int32_t last = std::floor(right) - 1;
+            if(last >= first) {
+                DrawHLine(first, y, last - first + 1, color);
+            }
+            DrawAntialiasedPixel(left, y, color);
+            DrawAntialiasedPixel(right - 1, y, color);
         }
     }
 
