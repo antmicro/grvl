@@ -551,7 +551,7 @@ namespace grvl {
 
     uint32_t SoftwareRasterizer::ReadPixel(uint32_t x, uint32_t y) const
     {
-        if(x > GetXSize() || y > GetYSize()) {
+        if(x >= GetXSize() || y >= GetYSize()) {
             return COLOR_ARGB8888_BLACK;
         }
 
