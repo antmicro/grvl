@@ -132,11 +132,16 @@ namespace grvl {
             Visible2
         };
 
+        /// Default long-press repeat interval of a key in milliseconds,
+        /// about as fast as keyboard auto-repeat on desktops. Repeats happen
+        /// on main loop iterations, so at 60 Hz this is every other frame.
+        static constexpr uint32_t DefaultKeyRepeat = 30;
+
         class KeyData {
         public:
             KeyData()
                 : name("")
-                , repeat(100)
+                , repeat(DefaultKeyRepeat)
             {
             }
             std::string name;

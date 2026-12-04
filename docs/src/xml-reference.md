@@ -677,7 +677,7 @@ Contains key elements with the following attributes:
 
 * id
 * code (int)
-* repeat (int, optional; repeat interval in milliseconds, default `100`)
+* repeat (int, optional; repeat interval in milliseconds, default `30`)
 
 #### Example
 

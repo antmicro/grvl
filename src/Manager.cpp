@@ -1486,7 +1486,7 @@ namespace grvl {
         for(XmlElement key : KeypadNode.ForEach("key")) {
             const char* id = key.Attribute("id").GetOr(nullptr);
             const uint32_t code_int = key.Attribute("code").Parse<uint32_t>().GetOr(-1);
-            const uint32_t repeat = key.Attribute("repeat").Parse<uint32_t>().GetOr(100);
+            const uint32_t repeat = key.Attribute("repeat").Parse<uint32_t>().GetOr(DefaultKeyRepeat);
 
             if(id == nullptr) {
                 Log(ERROR, "Missing ID for keypad mapping, skipped!");

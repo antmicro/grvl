@@ -6,7 +6,7 @@
 namespace grvl {
     void InstallLinuxNativeKeyMappings(Manager& manager)
     {
-#define GRVL_KEY(id, sdl, evdev) manager.AddDefaultKeyMappingToContainer(evdev, #id, 100);
+#define GRVL_KEY(id, sdl, evdev) manager.AddDefaultKeyMappingToContainer(evdev, #id, Manager::DefaultKeyRepeat);
 #include "KeyboardMappings.inc"
 #undef GRVL_KEY
     }

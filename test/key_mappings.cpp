@@ -75,13 +75,17 @@ namespace {
             fixture.Key(false, mapping.code, legacyCode);
             REQUIRE(events == std::vector<std::string> { mapping.id, "release" });
         }
-        // Backend defaults use the same 100ms repeat interval as XML defaults.
+        // Backend defaults use the same repeat interval as XML defaults.
         events.clear();
         fixture.Key(true, mappings.front().code);
         now += 501;
         fixture.manager().MainLoopIteration();
         REQUIRE(events.back() == "long");
-        now += 101;
+        auto count = events.size();
+        now += grvl::Manager::DefaultKeyRepeat;
+        fixture.manager().MainLoopIteration();
+        REQUIRE(events.size() == count);
+        now += 1;
         fixture.manager().MainLoopIteration();
         REQUIRE(events.back() == "repeat");
         fixture.Key(false, mappings.front().code);
