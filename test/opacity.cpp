@@ -243,6 +243,40 @@ TEST_CASE("Component fade starts from the current opacity", "[component][opacity
     REQUIRE(box->GetOpacity() == 1.0f);
 }
 
+TEST_CASE("Component fade waits for its delay", "[component][opacity]")
+{
+    Manager& manager = Build(boxScreen);
+    Component* box = manager.FindElementInTheActiveScreenById("box");
+
+    int ended = 0;
+    box->FadeOut(100, Event { [&](void*, const Event::ArgVector&) { ended++; } }, 50);
+    REQUIRE(box->IsFading());
+    REQUIRE(manager.NeedsFrames());
+
+    now += 50;
+    REQUIRE(box->GetOpacity() == 1.0f);
+    manager.MainLoopIteration();
+    REQUIRE(Pixel(15, 10) == white);
+
+    now += 50;
+    REQUIRE(box->GetOpacity() == Catch::Approx(0.5f));
+    manager.MainLoopIteration();
+    REQUIRE(ended == 0);
+
+    now += 50;
+    manager.MainLoopIteration();
+    REQUIRE(box->GetOpacity() == 0.0f);
+    REQUIRE(ended == 1);
+    REQUIRE_FALSE(box->IsFading());
+
+    // replaced while waiting: starts from where it was
+    box->FadeIn(100, {}, 100);
+    now += 50;
+    box->FadeTo(0.5f, 0);
+    manager.MainLoopIteration();
+    REQUIRE(box->GetOpacity() == Catch::Approx(0.5f));
+}
+
 TEST_CASE("Component fade triggers its end event once", "[component][opacity]")
 {
     Manager& manager = Build(boxScreen);
@@ -287,6 +321,10 @@ TEST_CASE("Component fades from JavaScript", "[component][opacity][js]")
         function FadeOutBox() { GetElementById('box').FadeOut(100, 'BoxFadedOut'); }
         function BoxFadedOut(box) { box.x = 0; }
         function FadeBoxTo() { GetElementById('box').FadeTo(0.25, 0); }
+        function FadeInBoxLater() { GetElementById('box').FadeIn(100, 50); }
+        function FadeOutBoxLater() { GetElementById('box').FadeOut(100, 'BoxFadedOutLater', 50); }
+        function BoxFadedOutLater(box) { box.x = 1; }
+        function FadeBoxToLater() { GetElementById('box').FadeTo(0.5, 0, undefined, 50); }
     )");
     Component* box = manager.FindElementInTheActiveScreenById("box");
 
@@ -305,6 +343,29 @@ TEST_CASE("Component fades from JavaScript", "[component][opacity][js]")
     JSEngine::MakeJavaScriptFunctionCall("FadeBoxTo");
     manager.MainLoopIteration();
     REQUIRE(box->GetOpacity() == Catch::Approx(0.25f));
+
+    // with a delay, with and without an end callback
+    JSEngine::MakeJavaScriptFunctionCall("FadeInBoxLater");
+    now += 50;
+    REQUIRE(box->GetOpacity() == Catch::Approx(0.25f));
+    now += 100;
+    manager.MainLoopIteration();
+    REQUIRE(box->GetOpacity() == 1.0f);
+
+    JSEngine::MakeJavaScriptFunctionCall("FadeOutBoxLater");
+    now += 50;
+    REQUIRE(box->GetOpacity() == 1.0f);
+    now += 100;
+    manager.MainLoopIteration();
+    REQUIRE(box->GetOpacity() == 0.0f);
+    REQUIRE(box->GetX() == 1);
+
+    JSEngine::MakeJavaScriptFunctionCall("FadeBoxToLater");
+    manager.MainLoopIteration();
+    REQUIRE(box->GetOpacity() == 0.0f);
+    now += 50;
+    manager.MainLoopIteration();
+    REQUIRE(box->GetOpacity() == Catch::Approx(0.5f));
 }
 
 TEST_CASE("Destroyed component stops its fade", "[component][opacity]")

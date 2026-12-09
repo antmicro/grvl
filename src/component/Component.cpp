@@ -630,9 +630,9 @@ namespace grvl {
         jsObjectBuilder.AddProperty("activeBorderColor", Component::JSGetActiveBorderColorWrapper, Component::JSSetActiveBorderColorWrapper);
         jsObjectBuilder.AddProperty("visibility", Component::JSGetVisibleWrapper, Component::JSSetVisibleWrapper);
         jsObjectBuilder.AddProperty("opacity", Component::JSGetOpacityWrapper, Component::JSSetOpacityWrapper);
-        jsObjectBuilder.AttachMemberFunction("FadeIn", Component::JSFadeInWrapper, 2);
-        jsObjectBuilder.AttachMemberFunction("FadeOut", Component::JSFadeOutWrapper, 2);
-        jsObjectBuilder.AttachMemberFunction("FadeTo", Component::JSFadeToWrapper, 3);
+        jsObjectBuilder.AttachMemberFunction("FadeIn", Component::JSFadeInWrapper, 3);
+        jsObjectBuilder.AttachMemberFunction("FadeOut", Component::JSFadeOutWrapper, 3);
+        jsObjectBuilder.AttachMemberFunction("FadeTo", Component::JSFadeToWrapper, 4);
         jsObjectBuilder.AttachMemberFunction("Clone", Component::JSCloneWrapper);
         jsObjectBuilder.AttachMemberFunction("AddMetadata", Component::JSAddMetadataWrapper, 2);
         jsObjectBuilder.AttachMemberFunction("GetMetadata", Component::JSGetMetadataWrapper, 1);
@@ -673,7 +673,11 @@ namespace grvl {
             return Opacity;
         }
 
-        const uint64_t elapsed = Now() - fadeStart;
+        const uint64_t now = Now();
+        if(now <= fadeStart) {
+            return Opacity; // delayed, not started yet
+        }
+        const uint64_t elapsed = now - fadeStart;
         if(elapsed >= fadeDuration) {
             return fadeTarget;
         }
@@ -683,13 +687,13 @@ namespace grvl {
         return Opacity + (fadeTarget - Opacity) * progress;
     }
 
-    void Component::FadeTo(float opacity, uint32_t milliseconds, const Event& onEnd)
+    void Component::FadeTo(float opacity, uint32_t milliseconds, const Event& onEnd, uint32_t delay)
     {
         // start from wherever a fade in progress got to
         SetOpacity(GetOpacity());
 
         fadeTarget = std::clamp(opacity, 0.0f, 1.0f);
-        fadeStart = Now();
+        fadeStart = Now() + delay;
         fadeDuration = milliseconds;
         onFadeEnd = onEnd;
         onFadeEnd.SetSenderPointer(this);
@@ -700,14 +704,14 @@ namespace grvl {
         FadingComponents().push_back(this);
     }
 
-    void Component::FadeIn(uint32_t milliseconds, const Event& onEnd)
+    void Component::FadeIn(uint32_t milliseconds, const Event& onEnd, uint32_t delay)
     {
-        FadeTo(1.0f, milliseconds, onEnd);
+        FadeTo(1.0f, milliseconds, onEnd, delay);
     }
 
-    void Component::FadeOut(uint32_t milliseconds, const Event& onEnd)
+    void Component::FadeOut(uint32_t milliseconds, const Event& onEnd, uint32_t delay)
     {
-        FadeTo(0.0f, milliseconds, onEnd);
+        FadeTo(0.0f, milliseconds, onEnd, delay);
     }
 
     void Component::UpdateFades()
@@ -717,7 +721,7 @@ namespace grvl {
         const std::vector<Component*> components = FadingComponents();
 
         for(Component* component : components) {
-            if(!component->fading || now - component->fadeStart < component->fadeDuration) {
+            if(!component->fading || now < component->fadeStart + component->fadeDuration) {
                 continue;
             }
             component->SetOpacity(component->fadeTarget);
@@ -758,9 +762,11 @@ namespace grvl {
         compositor.EnqueueOpacityLayerEnd(opacity);
     }
 
-    // JS: FadeIn(milliseconds[, onEnd]), FadeOut(milliseconds[, onEnd]) and
-    // FadeTo(opacity, milliseconds[, onEnd]), onEnd is the name of a function
-    // called with the component once the fade is over
+    // JS: FadeIn(milliseconds[, onEnd][, delay]), FadeOut(milliseconds[,
+    // onEnd][, delay]) and FadeTo(opacity, milliseconds[, onEnd][, delay]),
+    // onEnd is the name of a function called with the component once the fade
+    // is over (can be left out, or be null or undefined), delay the time in
+    // milliseconds before the fade starts
     static duk_ret_t JSFade(duk_context* ctx, bool hasTarget, float target)
     {
         duk_idx_t arg = 0;
@@ -771,13 +777,17 @@ namespace grvl {
         Event onEnd {};
         if(duk_is_string(ctx, arg)) {
             onEnd = Manager::GetInstance().GetOrCreateCallback(duk_get_string(ctx, arg), {});
+            arg++;
+        } else if(duk_is_null_or_undefined(ctx, arg) && duk_is_number(ctx, arg + 1)) {
+            arg++;
         }
+        const uint32_t delay = duk_is_number(ctx, arg) ? duk_to_uint32(ctx, arg) : 0;
 
         duk_push_this(ctx);
         duk_get_prop_string(ctx, -1, JSEngine::C_OBJECT_POINTER_KEY);
         Component* component = static_cast<Component*>(duk_to_pointer(ctx, -1));
         if(component) {
-            component->FadeTo(target, milliseconds, onEnd);
+            component->FadeTo(target, milliseconds, onEnd, delay);
         }
 
         return 0;

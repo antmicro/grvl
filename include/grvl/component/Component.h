@@ -246,13 +246,15 @@ namespace grvl {
         /// @param milliseconds Duration of the fade, 0 sets the opacity at once.
         /// @param onEnd Event triggered once the fade is over (not when it is
         ///              replaced by another one or stopped with SetOpacity()).
-        void FadeTo(float opacity, uint32_t milliseconds, const Event& onEnd = {});
+        /// @param delay Time in milliseconds before the fade starts, the
+        ///              opacity stays as it is until then.
+        void FadeTo(float opacity, uint32_t milliseconds, const Event& onEnd = {}, uint32_t delay = 0);
 
         /// Fades the component in, to opaque. See FadeTo().
-        void FadeIn(uint32_t milliseconds, const Event& onEnd = {});
+        void FadeIn(uint32_t milliseconds, const Event& onEnd = {}, uint32_t delay = 0);
 
         /// Fades the component out, to transparent. See FadeTo().
-        void FadeOut(uint32_t milliseconds, const Event& onEnd = {});
+        void FadeOut(uint32_t milliseconds, const Event& onEnd = {}, uint32_t delay = 0);
 
         bool IsFading() const { return fading; }
 
