@@ -51,6 +51,8 @@ namespace grvl {
         void Enqueue(const RasterizerState& state) override;
         void EnqueueDrawingBound(const DrawingBound& bound) override;
         void EnqueueDrawingBoundPop() override;
+        void EnqueueOpacityLayer(const DrawingBound& bound) override;
+        void EnqueueOpacityLayerEnd(float opacity) override;
         void WaitForQueue() override;
         [[nodiscard]] Painter& GetFramebufferPainter() override;
 
@@ -90,16 +92,26 @@ namespace grvl {
 
     private:
         using DrawingBoundPop = std::monostate;
+        struct OpacityLayerStart {
+            DrawingBound bound;
+        };
+        struct OpacityLayerEnd {
+            float opacity;
+        };
         using QueueItem = std::variant<
             std::reference_wrapper<const RasterizerState>,
             DrawingBound,
-            DrawingBoundPop>;
+            DrawingBoundPop,
+            OpacityLayerStart,
+            OpacityLayerEnd>;
 
         [[nodiscard]] uint8_t* GetDrawBuffer() const;
         void RotateIntoFramebuffer();
 
         void ProcessQueueItem();
         void ProcessRasterizerState(const RasterizerState& state);
+        void StartOpacityLayer(const DrawingBound& bound);
+        void EndOpacityLayer(float opacity);
         void ResetBoundsStack();
         [[nodiscard]] const DrawingBound& BoundsStackTop() const;
 
@@ -115,6 +127,14 @@ namespace grvl {
         std::vector<uint32_t> blendRow; // A row of a semi-transparent single color state
         bool rotated { false };
         std::unique_ptr<uint8_t[]> unrotatedBuffer; // What is drawn when rotated
+
+        struct OpacityLayer {
+            DrawingBound bound;
+            std::vector<uint8_t> background; // What was drawn under the layer before it
+        };
+        // The open layers come first. Kept (not freed) when layers end, to not allocate on every frame of a fade.
+        std::vector<OpacityLayer> layers;
+        size_t openLayers { 0 };
     };
 } // namespace grvl
 

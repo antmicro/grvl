@@ -14,11 +14,14 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+#include <grvl/ImageContent.h>
 #include <grvl/grvl.h>
 #include <grvl/render/SoftwareCompositor.h>
 #include <grvl/render/SoftwareRasterizer.h>
 #include <grvl/render/SoftwareRasterizerState.h>
 
+#include <algorithm>
+#include <cmath>
 #include <cstring>
 
 namespace grvl {
@@ -57,6 +60,16 @@ namespace grvl {
     void SoftwareCompositor::EnqueueDrawingBoundPop()
     {
         queue.push(DrawingBoundPop {});
+    }
+
+    void SoftwareCompositor::EnqueueOpacityLayer(const DrawingBound& bound)
+    {
+        queue.push(OpacityLayerStart { bound });
+    }
+
+    void SoftwareCompositor::EnqueueOpacityLayerEnd(float opacity)
+    {
+        queue.push(OpacityLayerEnd { opacity });
     }
 
     void SoftwareCompositor::WaitForQueue()
@@ -153,6 +166,10 @@ namespace grvl {
             }
         } else if(std::holds_alternative<std::reference_wrapper<const RasterizerState>>(item)) {
             ProcessRasterizerState(std::get<std::reference_wrapper<const RasterizerState>>(item));
+        } else if(std::holds_alternative<OpacityLayerStart>(item)) {
+            StartOpacityLayer(std::get<OpacityLayerStart>(item).bound);
+        } else if(std::holds_alternative<OpacityLayerEnd>(item)) {
+            EndOpacityLayer(std::get<OpacityLayerEnd>(item).opacity);
         }
 
         queue.pop();
@@ -217,6 +234,81 @@ namespace grvl {
                 format,
                 format,
                 0);
+        }
+    }
+
+    void SoftwareCompositor::StartOpacityLayer(const DrawingBound& bound)
+    {
+        boundsStack.push(BoundsStackTop().intersection(bound));
+
+        if(layers.size() <= openLayers) {
+            layers.resize(openLayers + 1);
+        }
+        OpacityLayer& layer = layers[openLayers++];
+        layer.bound = BoundsStackTop();
+        if(!layer.bound.Valid()) {
+            layer.background.clear();
+            return;
+        }
+
+        // keep what is under the layer, to blend the layer with it at its end
+        const uint32_t stride = GetFormatStride(format);
+        const size_t lineBytes = layer.bound.Width() * stride;
+        layer.background.resize(lineBytes * layer.bound.Height());
+        const uint8_t* buffer = GetDrawBuffer();
+        for(int32_t line = 0; line < layer.bound.Height(); ++line) {
+            memcpy(layer.background.data() + line * lineBytes,
+                   buffer + ((layer.bound.startY + line) * width + layer.bound.startX) * stride, lineBytes);
+        }
+    }
+
+    void SoftwareCompositor::EndOpacityLayer(float opacity)
+    {
+        if(openLayers == 0) {
+            Log(ERROR, "An opacity layer ended without starting.");
+            return;
+        }
+
+        const OpacityLayer& layer = layers[--openLayers];
+        // opacity as a 0 - 256 fraction, with 256 meaning opaque
+        const uint32_t alpha = static_cast<uint32_t>(std::lround(std::clamp(opacity, 0.0f, 1.0f) * 256.0f));
+
+        if(alpha < 256 && layer.bound.Valid() && !layer.background.empty()) {
+            const uint32_t stride = GetFormatStride(format);
+            const size_t lineBytes = layer.bound.Width() * stride;
+            uint8_t* buffer = GetDrawBuffer();
+            // in these formats each byte is a separate 8-bit channel
+            const bool byteChannels = format == Format::ARGB8888 || format == Format::XRGB8888
+                || format == Format::AXXX8888 || format == Format::RGB888;
+
+            for(int32_t line = 0; line < layer.bound.Height(); ++line) {
+                const uint8_t* under = layer.background.data() + line * lineBytes;
+                uint8_t* drawn = buffer + ((layer.bound.startY + line) * width + layer.bound.startX) * stride;
+
+                if(byteChannels) {
+                    for(size_t i = 0; i < lineBytes; ++i) {
+                        drawn[i] = (drawn[i] * alpha + under[i] * (256 - alpha)) >> 8;
+                    }
+                    continue;
+                }
+
+                for(int32_t pixel = 0; pixel < layer.bound.Width(); ++pixel) {
+                    const uint32_t top = ConvertPixel(drawn + pixel * stride, format, Format::ARGB8888);
+                    const uint32_t bottom = ConvertPixel(under + pixel * stride, format, Format::ARGB8888);
+                    uint32_t mixed = 0;
+                    for(int shift = 0; shift < 32; shift += 8) {
+                        const uint32_t channel
+                            = (((top >> shift) & 0xFF) * alpha + ((bottom >> shift) & 0xFF) * (256 - alpha)) >> 8;
+                        mixed |= channel << shift;
+                    }
+                    ConvertPixel(reinterpret_cast<const uint8_t*>(&mixed), drawn + pixel * stride, Format::ARGB8888,
+                                 format);
+                }
+            }
+        }
+
+        if(!boundsStack.empty()) {
+            boundsStack.pop();
         }
     }
 

@@ -27,6 +27,7 @@
 #include <optional>
 #include <string>
 #include <tinyxml2.h>
+#include <type_traits>
 
 static bool stringEquals(std::string_view a, std::string_view b)
 {
@@ -47,7 +48,13 @@ std::optional<R> stringParse(std::string_view str, int base)
     }
 
     R result;
-    auto [ptr, ec] = std::from_chars(str.data(), str.data() + str.size(), result, base);
+    std::from_chars_result parsed;
+    if constexpr(std::is_floating_point_v<R>) {
+        parsed = std::from_chars(str.data(), str.data() + str.size(), result);
+    } else {
+        parsed = std::from_chars(str.data(), str.data() + str.size(), result, base);
+    }
+    auto [ptr, ec] = parsed;
 
     if(ec != std::errc {}) {
         return std::nullopt;
@@ -64,7 +71,7 @@ template <typename R>
 std::optional<R> stringParse(std::string_view str)
 {
     // TODO replace with starts_with in C++20
-    if(str.size() >= 2 && str[0] == '0' && str[1] == 'x') {
+    if(!std::is_floating_point_v<R> && str.size() >= 2 && str[0] == '0' && str[1] == 'x') {
         str.remove_prefix(2);
         return stringParse<R>(str, 16);
     }

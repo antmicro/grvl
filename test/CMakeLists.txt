@@ -19,6 +19,7 @@ add_executable(tests
     image.cpp
     draw_line.cpp
     compositor.cpp
+    opacity.cpp
 )
 
 target_link_libraries(tests PRIVATE grvl Catch2::Catch2WithMain)

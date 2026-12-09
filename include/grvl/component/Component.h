@@ -221,6 +221,49 @@ namespace grvl {
         virtual void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) = 0;
         virtual void Redraw(Painter& painter, int32_t x, int32_t y) { }
 
+        /// Draws the component with its opacity applied. Containers use this
+        /// to draw their children, instead of calling Draw() directly.
+        void Render(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY);
+
+        /// Sets the opacity of the component and its children (0.0 -
+        /// transparent, 1.0 - opaque), stopping any fade in progress.
+        ///
+        /// @remark
+        /// A component that is not opaque is drawn into a layer as big as the
+        /// component, blended with what is under it, anything it draws outside
+        /// of its area is clipped. A transparent component is not drawn at
+        /// all, but it is still visible: it gets touch input, set its
+        /// visibility to hide it.
+        void SetOpacity(float opacity);
+
+        /// @return Current opacity of the component, changing during a fade.
+        float GetOpacity() const;
+
+        /// Gradually changes the opacity of the component from its current
+        /// opacity to the given one, replacing any fade in progress.
+        ///
+        /// @param opacity Opacity at the end of the fade.
+        /// @param milliseconds Duration of the fade, 0 sets the opacity at once.
+        /// @param onEnd Event triggered once the fade is over (not when it is
+        ///              replaced by another one or stopped with SetOpacity()).
+        void FadeTo(float opacity, uint32_t milliseconds, const Event& onEnd = {});
+
+        /// Fades the component in, to opaque. See FadeTo().
+        void FadeIn(uint32_t milliseconds, const Event& onEnd = {});
+
+        /// Fades the component out, to transparent. See FadeTo().
+        void FadeOut(uint32_t milliseconds, const Event& onEnd = {});
+
+        bool IsFading() const { return fading; }
+
+        /// Ends the fades that are over, triggering their end events, called
+        /// by the Manager on every main loop iteration.
+        static void UpdateFades();
+
+        /// @return Whether there is any fade in progress, i.e. whether the next
+        /// frames will be different.
+        static bool AnyFades();
+
         void AddMetadata(std::string key, std::string value);
         const char* GetMetadata(const char* key);
 
@@ -266,6 +309,13 @@ namespace grvl {
         GENERATE_DUK_BOOLEAN_GETTER(Component, Visible, IsVisible)
         GENERATE_DUK_BOOLEAN_SETTER(Component, Visible, SetVisible)
 
+        GENERATE_DUK_FLOAT_GETTER(Component, Opacity, GetOpacity)
+        GENERATE_DUK_FLOAT_SETTER(Component, Opacity, SetOpacity)
+
+        static duk_ret_t JSFadeInWrapper(duk_context* ctx);
+        static duk_ret_t JSFadeOutWrapper(duk_context* ctx);
+        static duk_ret_t JSFadeToWrapper(duk_context* ctx);
+
         static duk_ret_t JSCloneWrapper(duk_context* ctx);
         static duk_ret_t JSAddMetadataWrapper(duk_context* ctx);
         static duk_ret_t JSGetMetadataWrapper(duk_context* ctx);
@@ -308,6 +358,15 @@ namespace grvl {
         Event onLongPressRepeat {};
 
         bool Visible { true };
+
+        // Opacity, or with a fade in progress: the opacity at its start
+        float Opacity { 1.0f };
+        bool fading { false };
+        float fadeTarget { 1.0f };
+        uint64_t fadeStart { 0 };
+        uint32_t fadeDuration { 0 };
+        Event onFadeEnd {};
+        void StopFade();
 
         std::unordered_map<std::string, std::string> metadata;
 

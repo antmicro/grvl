@@ -98,11 +98,11 @@ namespace grvl {
         }
 
         for(uint32_t i = 0; i < Elements.size(); i++) {
-            Elements[i]->Draw(compositor, renderX, renderY);
+            Elements[i]->Render(compositor, renderX, renderY);
         }
 
         if(Message) {
-            Message->Draw(compositor, renderX, renderY);
+            Message->Render(compositor, renderX, renderY);
         }
 
         compositor.EnqueueDrawingBoundPop();

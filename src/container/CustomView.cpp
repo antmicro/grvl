@@ -141,7 +141,7 @@ namespace grvl {
         }
 
         for(Component* c : Elements) {
-            c->Draw(compositor, drawX, drawY);
+            c->Render(compositor, drawX, drawY);
         }
     }
 

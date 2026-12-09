@@ -115,7 +115,7 @@ namespace grvl {
         if(RenderY + component->GetY() + component->GetHeight() < RenderY) {
             return;
         }
-        component->Draw(compositor, RenderX, RenderY);
+        component->Render(compositor, RenderX, RenderY);
     }
 
 } /* namespace grvl */

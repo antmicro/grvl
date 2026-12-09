@@ -62,7 +62,7 @@ namespace grvl {
         }
 
         for(uint32_t i = 0; i < Elements.size(); i++) {
-            Elements[i]->Draw(compositor, drawX, drawY);
+            Elements[i]->Render(compositor, drawX, drawY);
         }
 
         compositor.EnqueueDrawingBoundPop();
