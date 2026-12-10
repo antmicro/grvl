@@ -170,6 +170,50 @@ TEST_CASE("Opacity layer counts what its nested layers draw", "[compositor][opac
     REQUIRE(environment.Pixel(8, 8) == black);
 }
 
+TEST_CASE("Opacity layer mixes every channel exactly", "[compositor][opacity]")
+{
+    for(const float opacity : { 0.01f, 0.25f, 0.5f, 0.7f, 0.99f }) {
+        CompositorEnvironment environment;
+        auto& compositor = environment.compositor;
+        const auto color = [](int x, int y, uint32_t seed) {
+            uint32_t value = (x * 73856093u) ^ (y * 19349663u) ^ (seed * 83492791u);
+            value ^= value >> 13;
+            value *= 0x5bd1e995u;
+            return value ^ (value >> 15);
+        };
+
+        environment.Start();
+        for(int y = 0; y < 16; ++y) {
+            for(int x = 0; x < 32; ++x) {
+                environment.Fill(x, y, 1, 1, color(x, y, 1) | 0xFF000000);
+            }
+        }
+        compositor.EnqueueOpacityLayer({ 0, 0, 32, 16 });
+        for(int y = 0; y < 16; ++y) {
+            for(int x = 0; x < 32; ++x) {
+                environment.Fill(x, y, 1, 1, color(x, y, 2) | 0xFF000000);
+            }
+        }
+        compositor.EnqueueOpacityLayerEnd(opacity);
+        compositor.WaitForQueue();
+
+        const uint32_t alpha = static_cast<uint32_t>(std::lround(opacity * 256.0f));
+        for(int y = 0; y < 16; ++y) {
+            for(int x = 0; x < 32; ++x) {
+                const uint32_t top = color(x, y, 2) | 0xFF000000;
+                const uint32_t bottom = color(x, y, 1) | 0xFF000000;
+                uint32_t expected = 0;
+                for(int shift = 0; shift < 32; shift += 8) {
+                    expected |= ((((top >> shift) & 0xFF) * alpha + ((bottom >> shift) & 0xFF) * (256 - alpha)) >> 8)
+                        << shift;
+                }
+                INFO("opacity " << opacity << ", pixel " << x << "," << y);
+                REQUIRE(environment.Pixel(x, y) == expected);
+            }
+        }
+    }
+}
+
 namespace {
     uint64_t now = 0;
     uintptr_t frontBuffer = 0;

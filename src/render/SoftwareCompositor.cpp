@@ -326,6 +326,28 @@ namespace grvl {
                 const uint8_t* under = layer.background.data() + line * lineBytes;
                 uint8_t* drawn = buffer + ((layer.bound.startY + line) * width + layer.bound.startX) * stride;
 
+                if(byteChannels && stride == 4) {
+                    // Two channels at a time: each of them gets 16 bits, enough for a channel times the alpha
+                    // (at most 255 * 256). The same results as a byte at a time.
+                    for(int32_t pixel = 0; pixel < layer.bound.Width(); ++pixel) {
+                        uint32_t top;
+                        uint32_t bottom;
+                        memcpy(&top, drawn + pixel * 4, 4);
+                        memcpy(&bottom, under + pixel * 4, 4);
+                        if(top == bottom) {
+                            continue;
+                        }
+                        const uint32_t redBlue
+                            = (((top & 0x00FF00FF) * alpha + (bottom & 0x00FF00FF) * (256 - alpha)) >> 8) & 0x00FF00FF;
+                        const uint32_t alphaGreen
+                            = ((((top >> 8) & 0x00FF00FF) * alpha + ((bottom >> 8) & 0x00FF00FF) * (256 - alpha)) >> 8)
+                            & 0x00FF00FF;
+                        const uint32_t mixed = redBlue | (alphaGreen << 8);
+                        memcpy(drawn + pixel * 4, &mixed, 4);
+                    }
+                    continue;
+                }
+
                 if(byteChannels) {
                     for(size_t i = 0; i < lineBytes; ++i) {
                         drawn[i] = (drawn[i] * alpha + under[i] * (256 - alpha)) >> 8;
