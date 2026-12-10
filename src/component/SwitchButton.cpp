@@ -19,6 +19,8 @@
 #include <grvl/render/Compositor.h>
 #include <grvl/render/RasterizerState.h>
 
+#include <cmath>
+
 namespace grvl {
 
     SwitchButton::SwitchButton(const SwitchButton& other)
@@ -34,6 +36,8 @@ namespace grvl {
         , switchOnBackgroundColor { other.switchOnBackgroundColor }
         , switchOnTextColor { other.switchOnTextColor }
         , switchOnIcoColor { other.switchOnIcoColor }
+        , indicatorPosition { other.indicatorPosition }
+        , transitionTime { other.transitionTime }
     {
         onSwitchON.SetSenderPointer(this);
         onSwitchOFF.SetSenderPointer(this);
@@ -58,6 +62,9 @@ namespace grvl {
         switchOnBackgroundColor = other.switchOnBackgroundColor;
         switchOnTextColor = other.switchOnTextColor;
         switchOnIcoColor = other.switchOnIcoColor;
+        indicatorPosition = other.indicatorPosition;
+        transitionTime = other.transitionTime;
+        drawnIndicatorPosition = -1.0f;
 
         onSwitchON.SetSenderPointer(this);
         onSwitchOFF.SetSenderPointer(this);
@@ -81,10 +88,15 @@ namespace grvl {
             return;
         }
 
-        if(rastState == nullptr) {
+        if(indicatorPosition.IsRunning()) {
+            compositor.InhibitInactivityThrottling();
+        }
+        const float position = indicatorPosition.Get();
+        if(rastState == nullptr || position != drawnIndicatorPosition) {
             rastState = compositor.CreateState(ParentRenderX + X, ParentRenderY + Y, Width, Height,
                                                Format::ARGB8888);
             Redraw(rastState->GetRasterizer(), 0, 0);
+            drawnIndicatorPosition = position;
         }
 
         rastState->SetPosition(ParentRenderX + X, ParentRenderY + Y);
@@ -109,7 +121,11 @@ namespace grvl {
             Width = ButtonImage.GetWidth();
         }
 
-        if(switchState) {
+        // sliding from one side to the other, unless it is an image
+        const float position = indicatorPosition.Get();
+        if(ButtonImage.IsEmpty() && position > 0.0f && position < 1.0f) {
+            DrawSlidingState(rasterizer, x, y, Width, Height, position);
+        } else if(switchState) {
             DrawActiveState(rasterizer, x, y, Width, Height);
         } else {
             DrawInactiveState(rasterizer, x, y, Width, Height);
@@ -180,6 +196,21 @@ namespace grvl {
             ForegroundColor, stateIndicatorArcRadius);
     }
 
+    void SwitchButton::DrawSlidingState(Painter& painter, int32_t RenderX, int32_t RenderY, int32_t RenderWidth, int32_t RenderHeight, float on)
+    {
+        // between DrawInactiveState() and DrawActiveState()
+        const int32_t padding = (RenderHeight - static_cast<int32_t>(stateIndicatorHeight)) / 2;
+        const int32_t travel = RenderWidth - static_cast<int32_t>(stateIndicatorWidth) - 2 * padding;
+        painter.FillRoundRectangle(RenderX, RenderY, RenderWidth, RenderHeight,
+                                   Painter::InterpolateColors(BackgroundColor, ActiveBackgroundColor, on), BorderArcRadius);
+        painter.FillRoundRectangle(
+            RenderX + padding + static_cast<int32_t>(std::lround(travel * on)),
+            RenderY + padding,
+            stateIndicatorWidth,
+            stateIndicatorHeight,
+            Painter::InterpolateColors(ForegroundColor, ActiveForegroundColor, on), stateIndicatorArcRadius);
+    }
+
     void SwitchButton::OnPress()
     {
         previousSwitchState = switchState;
@@ -217,6 +248,11 @@ namespace grvl {
     {
         if(switchState != state) {
             switchState = state;
+            if(transitionTime > 0 && showStateIndicator) {
+                indicatorPosition.To(state ? 1.0f : 0.0f, transitionTime);
+            } else {
+                indicatorPosition.Set(state ? 1.0f : 0.0f);
+            }
             InvalidateState();
         }
     }
@@ -286,6 +322,8 @@ namespace grvl {
         result->SetStateIndicatorArcRadius(xml.Attribute("stateIndicatorArcRadius").ElseStyle().Parse<int32_t>().GetOr(result->GetBorderArcRadius()));
 
         result->SetSwitchState(xml.Attribute("state").ElseStyle().Parse<bool>().GetOr(false));
+        // after the state, which is set at once
+        result->SetTransitionTime(xml.Attribute("transitionTime").ElseStyle().Parse<uint32_t>().GetOr(0));
 
         return result;
     }

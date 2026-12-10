@@ -312,6 +312,7 @@ Derives all attributes from `Button` with the addition of:
 * onSwitchOFF - callback executed when switching to inactive state
 * stateIndicatorWidth/stateIndicatorHeight - size dimensions of state indicator
 * stateIndicatorArcRadius - arc radius of state indicator
+* transitionTime - time in milliseconds over which the state indicator slides to the other side when the state changes, its colors changing along (default 0: at once; not for a switch drawn with an image)
 * showStateIndicator - defaults to true; set to false for a toggle using the standard Button renderer and click handling (no slide gesture)
 * state - initial ON/OFF state (default false)
 * switchOnBackgroundColor, switchOnTextColor, switchOnIcoColor - latched ON colors in toggle mode; default to the corresponding active colors if omitted

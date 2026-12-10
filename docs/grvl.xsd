@@ -234,6 +234,7 @@
                     <xs:attribute name="stateIndicatorWidth" type="xs:integer"/>
                     <xs:attribute name="stateIndicatorHeight" type="xs:integer"/>
                     <xs:attribute name="stateIndicatorArcRadius" type="xs:integer"/>
+                    <xs:attribute name="transitionTime" type="xs:integer"/>
                     <xs:attribute name="showStateIndicator" type="xs:boolean"/>
                     <xs:attribute name="switchOnBackgroundColor" type="colorType"/>
                     <xs:attribute name="switchOnTextColor" type="colorType"/>

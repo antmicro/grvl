@@ -36,7 +36,7 @@
             text="Classic / indicator" font="normal" textColor="#FFB8C2CE" alignment="Left" />
         <!-- showStateIndicator defaults to true: no migration of old XML is needed. -->
         <SwitchButton id="classic_switch" x="300" y="296" width="112" height="60"
-            state="false" borderArcRadius="30"
+            state="false" borderArcRadius="30" transitionTime="200"
             stateIndicatorWidth="44" stateIndicatorHeight="44" stateIndicatorArcRadius="22"
             backgroundColor="#FF303844" activeBackgroundColor="#FF2865C7"
             foregroundColor="#FFFFFFFF" activeForegroundColor="#FFFFFFFF"

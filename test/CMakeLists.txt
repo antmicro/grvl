@@ -20,6 +20,7 @@ add_executable(tests
     draw_line.cpp
     compositor.cpp
     opacity.cpp
+    switch_animation.cpp
     progress_bar.cpp
     image_animation.cpp
 )
