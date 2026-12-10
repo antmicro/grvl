@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doc>
+    <stylesheet></stylesheet>
+    <script src="callbacks.js" />
+
+    <customView id="home" backgroundColor="#FF171B22">
+        <Label x="32" y="20" width="736" height="42"
+            text="SwitchButton - toggle and indicator modes" font="normal" textColor="#FFFFFFFF" />
+
+        <Label x="32" y="102" width="256" height="48"
+            text="Toggle / text only" font="normal" textColor="#FFB8C2CE" alignment="Left" />
+        <SwitchButton id="text_toggle" x="300" y="96" width="240" height="60"
+            showStateIndicator="false" state="false"
+            text="Enable" font="normal" alignment="Center"
+            backgroundColor="#FF303844" activeBackgroundColor="#FF505C6B" switchOnBackgroundColor="#FF2865C7"
+            textColor="#FFFFFFFF" activeTextColor="#FFFFFFFF" switchOnTextColor="#FFFFFFFF"
+            borderType="box" borderArcRadius="8" borderColor="#FF303844" activeBorderColor="#FF505C6B"
+            onSwitchON="OnSwitchChanged" onSwitchOFF="OnSwitchChanged" />
+        <Label id="text_toggle_state" x="568" y="102" width="160" height="48"
+            text="OFF" font="normal" textColor="#FFB8C2CE" />
+
+        <Label x="32" y="202" width="256" height="48"
+            text="Toggle / image + text" font="normal" textColor="#FFB8C2CE" alignment="Left" />
+        <SwitchButton id="image_toggle" x="300" y="196" width="240" height="60"
+            showStateIndicator="false" state="false"
+            text="Signal" font="normal" image="signal"
+            contentLayout="Inline" alignment="Left" padding="20" imageTextGap="12"
+            backgroundColor="#FF303844" activeBackgroundColor="#FF505C6B" switchOnBackgroundColor="#FF2865C7"
+            textColor="#FFFFFFFF" activeTextColor="#FFFFFFFF" switchOnTextColor="#FFFFFFFF"
+            borderType="box" borderArcRadius="8" borderColor="#FF303844" activeBorderColor="#FF505C6B"
+            onSwitchON="OnSwitchChanged" onSwitchOFF="OnSwitchChanged" />
+        <Label id="image_toggle_state" x="568" y="202" width="160" height="48"
+            text="OFF" font="normal" textColor="#FFB8C2CE" />
+
+        <Label x="32" y="302" width="256" height="48"
+            text="Classic / indicator" font="normal" textColor="#FFB8C2CE" alignment="Left" />
+        <!-- showStateIndicator defaults to true: no migration of old XML is needed. -->
+        <SwitchButton id="classic_switch" x="300" y="296" width="112" height="60"
+            state="false" borderArcRadius="30"
+            stateIndicatorWidth="44" stateIndicatorHeight="44" stateIndicatorArcRadius="22"
+            backgroundColor="#FF303844" activeBackgroundColor="#FF2865C7"
+            foregroundColor="#FFFFFFFF" activeForegroundColor="#FFFFFFFF"
+            onSwitchON="OnSwitchChanged" onSwitchOFF="OnSwitchChanged" />
+        <Label id="classic_switch_state" x="568" y="302" width="160" height="48"
+            text="OFF" font="normal" textColor="#FFB8C2CE" />
+
+        <Button id="exit" x="628" y="414" width="140" height="42"
+            text="Exit" font="normal" textColor="#FFFFFFFF"
+            backgroundColor="#FF303844" activeBackgroundColor="#FF505C6B"
+            onClick="OnExit" />
+    </customView>
+</doc>
