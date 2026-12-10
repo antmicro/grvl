@@ -18,6 +18,7 @@
 
 #include <grvl/Format.h>
 #include <grvl/Manager.h>
+#include <grvl/component/ProgressBar.h>
 #include <grvl/grvl.h>
 #include <grvl/render/SoftwareCompositor.h>
 #include <grvl/render/SoftwareRasterizer.h>
@@ -144,4 +145,28 @@ TEST_CASE("Popup shadow dims the screen on a framebuffer without alpha", "[compo
     REQUIRE(shownPixel(3, 3) == 0x00808080);
 
     grvl::grvl::Destroy();
+}
+
+TEST_CASE("Rounded components keep their corners transparent on a framebuffer without alpha", "[compositor]")
+{
+    CompositorEnvironment environment;
+    constexpr int width = 20;
+    constexpr int height = 10;
+    SoftwareCompositor compositor(width, height, Format::XRGB8888);
+
+    ProgressBar bar;
+    bar.SetPosition(0, 0);
+    bar.SetSize(width, height);
+    bar.SetBackgroundColor(0xFF00FF00);
+    bar.SetBorderType(BorderTypeBits::BOX);
+    bar.SetBorderArcRadius(5);
+
+    auto background = compositor.CreateState(0, 0, width, height, 0xFFFFFFFFu);
+    compositor.Enqueue(*background);
+    bar.Draw(compositor, 0, 0);
+    compositor.WaitForQueue();
+
+    // The corner is outside the rounding, the center is inside it
+    REQUIRE((ReadPixel(compositor, Format::XRGB8888, width, 0, 0) & 0x00FFFFFF) == 0x00FFFFFF);
+    REQUIRE((ReadPixel(compositor, Format::XRGB8888, width, width / 2, height / 2) & 0x00FFFFFF) == 0x0000FF00);
 }

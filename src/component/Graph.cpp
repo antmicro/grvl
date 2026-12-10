@@ -202,7 +202,7 @@ namespace grvl {
         const int32_t drawY = ParentRenderY + Y;
 
         if(rastState == nullptr) {
-            rastState = compositor.CreateState(drawX, drawY, Width, Height, compositor.GetMainFormat());
+            rastState = compositor.CreateState(drawX, drawY, Width, Height, Format::ARGB8888);
             Redraw(rastState->GetRasterizer(), 0, 0);
         } else {
             rastState->SetPosition(drawX, drawY);

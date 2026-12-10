@@ -239,7 +239,7 @@ namespace grvl {
         }
 
         if(renderingState == nullptr) {
-            renderingState = compositor.CreateState(ParentRenderX + X, ParentRenderY + Y, Width, Height, compositor.GetMainFormat());
+            renderingState = compositor.CreateState(ParentRenderX + X, ParentRenderY + Y, Width, Height, Format::ARGB8888);
             Redraw(renderingState->GetRasterizer(), 0, 0);
         }
 

@@ -97,7 +97,7 @@ namespace grvl {
             // TODO: This part is optimizable, we don't really need to save every byte of the center
             // of the background rectangle.
             bgRastState = compositor.CreateState(
-                x, y, Width, Height, compositor.GetMainFormat());
+                x, y, Width, Height, Format::ARGB8888);
 
             if(BorderArcRadius > 0 && BorderType == BorderTypeBits::BOX) {
                 bgRastState->GetRasterizer().FillRoundRectangle(

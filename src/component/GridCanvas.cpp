@@ -54,7 +54,7 @@ namespace grvl {
 
         if(rastState == nullptr) {
             rastState = compositor.CreateState(
-                ParentRenderX + X, ParentRenderY + Y, Width, Height, compositor.GetMainFormat());
+                ParentRenderX + X, ParentRenderY + Y, Width, Height, Format::ARGB8888);
             Redraw(rastState->GetRasterizer(), 0, 0);
         }
 

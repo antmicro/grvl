@@ -58,7 +58,7 @@ namespace grvl {
             // remove the method we are in right now altogether in favor of using the one provided by the ProgressBar
             // class.
             rastState = compositor.CreateState(ParentRenderX + X - Width / 2, ParentRenderY + Y - Height / 2,
-                                               Width, Height, compositor.GetMainFormat());
+                                               Width, Height, Format::ARGB8888);
             Redraw(rastState->GetRasterizer(), Width / 2, Height / 2);
         }
 

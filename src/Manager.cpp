@@ -1101,7 +1101,7 @@ namespace grvl {
         static constexpr auto touchDelay = 2000;
         if(debugDot && (TouchEvent.GetState() != Touch::Idle || PointerTimestamp > (grvl::Callbacks()->get_timestamp() - touchDelay))) {
             if(debugDotRastState == nullptr) {
-                debugDotRastState = compositor->CreateState(0, 0, 12, 12, compositor->GetMainFormat());
+                debugDotRastState = compositor->CreateState(0, 0, 12, 12, Format::ARGB8888);
                 debugDotRastState->GetRasterizer().FillCircle(1, 1, 5, COLOR_ARGB8888_RED);
             }
             debugDotRastState->SetPosition(TouchEvent.GetCurrentX(), TouchEvent.GetCurrentY());
@@ -1237,7 +1237,7 @@ namespace grvl {
         dotsRastState = compositor->CreateState(
             XBegin, dotYPos,
             dotDistance * numberOfDots + dotRadius * 2, dotRadius * 2,
-            compositor->GetMainFormat());
+            Format::ARGB8888);
         Painter* painter = &dotsRastState->GetRasterizer();
 
         // Drawing dots
