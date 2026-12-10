@@ -51,7 +51,11 @@ namespace grvl {
             return;
         }
 
-        if(rastState == nullptr) {
+        if(ProgressValue.IsRunning()) {
+            compositor.InhibitInactivityThrottling();
+        }
+        const float shown = ProgressValue.Get();
+        if(rastState == nullptr || shown != drawnProgress) {
             // TODO: X and Y for the CircleProgressBar are inconsistent relative to the rest of components.
             // X and Y here signify the center of the circle, while for the rest of components it only shows the
             // upper-left corner. When this inconsistency which stems from the DrawArc function gets eliminated, we can
@@ -60,6 +64,7 @@ namespace grvl {
             rastState = compositor.CreateState(ParentRenderX + X - Width / 2, ParentRenderY + Y - Height / 2,
                                                Width, Height, Format::ARGB8888);
             Redraw(rastState->GetRasterizer(), Width / 2, Height / 2);
+            drawnProgress = shown;
         }
 
         rastState->SetPosition(ParentRenderX + X - Width / 2, ParentRenderY + Y - Height / 2);
@@ -72,9 +77,11 @@ namespace grvl {
             return;
         }
 
+        const float progress = ProgressValue.Get();
+
         int middleAngle = (EndAngle - StartAngle);
         static constexpr auto progressFull = 100;
-        middleAngle = StartAngle + (float)middleAngle * ((float)ProgressValue / progressFull);
+        middleAngle = StartAngle + (float)middleAngle * (progress / progressFull);
 
         uint32_t endColor = 0;
 
@@ -85,16 +92,16 @@ namespace grvl {
             static constexpr auto blue = 0x000000FF;
             // NOLINTBEGIN
             float alphaEnd = (float)(((int32_t)(EndColor & alpha) >> 24) - ((int32_t)(StartColor & alpha) >> 24))
-                    * ((float)ProgressValue / progressFull)
+                    * (progress / progressFull)
                 + ((int32_t)(StartColor & alpha) >> 24);
             float redEnd = (float)(((int32_t)(EndColor & red) >> 16) - ((int32_t)(StartColor & red) >> 16))
-                    * ((float)ProgressValue / progressFull)
+                    * (progress / progressFull)
                 + ((int32_t)(StartColor & red) >> 16);
             float greenEnd = (float)(((int32_t)(EndColor & green) >> 8) - ((int32_t)(StartColor & green) >> 8))
-                    * ((float)ProgressValue / progressFull)
+                    * (progress / progressFull)
                 + ((int32_t)(StartColor & green) >> 8);
             float blueEnd = (float)(((int32_t)(EndColor & blue) >> 0) - ((int32_t)(StartColor & blue) >> 0))
-                    * ((float)ProgressValue / progressFull)
+                    * (progress / progressFull)
                 + ((int32_t)(StartColor & blue) >> 0);
 
             endColor = (uint32_t)(alphaEnd) << 24 | (uint32_t)(redEnd) << 16 | (uint32_t)(greenEnd) << 8
