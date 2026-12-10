@@ -17,6 +17,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <grvl/Format.h>
+#include <grvl/Manager.h>
 #include <grvl/grvl.h>
 #include <grvl/render/SoftwareCompositor.h>
 #include <grvl/render/SoftwareRasterizer.h>
@@ -39,6 +40,13 @@ namespace {
             grvl::grvl::Destroy();
         }
     };
+
+    uintptr_t shownFramebuffer = 0;
+
+    void SetLayerPointer(uintptr_t address)
+    {
+        shownFramebuffer = address;
+    }
 
     uint32_t ReadPixel(const SoftwareCompositor& compositor, Format format, int width, int x, int y)
     {
@@ -98,4 +106,42 @@ TEST_CASE("Compositor blends semi-transparent single color states", "[compositor
             }
         }
     }
+}
+
+TEST_CASE("Popup shadow dims the screen on a framebuffer without alpha", "[compositor]")
+{
+    gui_callbacks_t callbacks {};
+    callbacks.set_layer_pointer = SetLayerPointer;
+    grvl::grvl::Init(&callbacks);
+
+    constexpr int width = 4;
+    constexpr int height = 4;
+    Manager::Initialize(width, height, std::make_unique<SoftwareCompositor>(width, height, Format::XRGB8888));
+    Manager& manager = Manager::GetInstance();
+
+    REQUIRE(manager.BuildFromXMLString(R"XML(
+        <doc>
+            <stylesheet></stylesheet>
+            <customView id="home" backgroundColor="#FFFFFFFF" />
+            <popup id="popup" x="0" y="0" width="1" height="1" backgroundColor="#FF000000" />
+        </doc>
+    )XML") != -1);
+    manager.InitializationFinished();
+    manager.SetActiveScreen("home", 0);
+
+    const auto shownPixel = [&](int x, int y) {
+        REQUIRE(shownFramebuffer != 0);
+        return reinterpret_cast<const uint32_t*>(shownFramebuffer)[y * width + x] & 0x00FFFFFF;
+    };
+
+    manager.MainLoopIteration();
+    REQUIRE(shownPixel(3, 3) == 0x00FFFFFF);
+
+    manager.ShowPopup("popup");
+    manager.MainLoopIteration();
+    REQUIRE(shownPixel(0, 0) == 0x00000000);
+    // Half of the white screen shows through the 0x7F shadow
+    REQUIRE(shownPixel(3, 3) == 0x00808080);
+
+    grvl::grvl::Destroy();
 }

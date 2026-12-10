@@ -533,7 +533,13 @@ namespace grvl {
         std::string workingDirectory;
         std::string overlayInfo;
 
-        DelOnCopy<RasterizerState> shadowRastState;
+        // The popup and the fade each have their own shadow, they can both be in one frame's queue
+        struct Shadow {
+            DelOnCopy<RasterizerState> state;
+            uint8_t alpha { 0 };
+        };
+        Shadow popupShadow;
+        Shadow fadeShadow;
         DelOnCopy<RasterizerState> animateTargetHeaderRastState;
         DelOnCopy<RasterizerState> bgRastState;
         DelOnCopy<RasterizerState> debugDotRastState;
@@ -557,7 +563,7 @@ namespace grvl {
         void ApplyTransparency();
 
         void DrawOverlay();
-        void DrawShadowBuffer(uint8_t alpha);
+        void DrawShadowBuffer(Shadow& shadow, uint8_t alpha);
 
         Event::CallbackPointer GetCallbackFromContainer(const std::string& name) const;
     };

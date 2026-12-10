@@ -1091,7 +1091,7 @@ namespace grvl {
         }
 
         if(CurrentPopup && CurrentPopup->IsVisible()) {
-            DrawShadowBuffer(0x7F);
+            DrawShadowBuffer(popupShadow, 0x7F);
             CurrentPopup->Draw(*compositor, 0, 0);
         }
 
@@ -1176,27 +1176,16 @@ namespace grvl {
         drawLine("T: " + ftos((script_ns + draw_ns + swap_ns) * ns_to_ms, 4) + "ms"); // total time spent per frame
     }
 
-    void Manager::DrawShadowBuffer(uint8_t alpha)
+    void Manager::DrawShadowBuffer(Shadow& shadow, uint8_t alpha)
     {
-        // TODO:
-        // This function is supposed to fill the whole screen with a semi-transparent (determined by alpha) color. A
-        // proper implementation of this would be a creation of a RasterizerState with a color specified, but a
-        // compositor does not support RasterizerStates with semi-transparent colors, because there is not "fill"
-        // function which works for semi-transparent colors in the Blitter yet. The temporary solution is to create a
-        // more general, arbitrary image RasterizerState and use it. The drawback is that we waste a bunch of memory
-        // and, probably, performance.
-        if(shadowRastState == nullptr) {
-            const uint32_t color = static_cast<uint32_t>(alpha) << 24;
+        // A screen-sized single color state, recreated when its alpha changes
+        if(shadow.state == nullptr || shadow.alpha != alpha) {
             const auto [width, height] = compositor->GetSize();
-            const auto format = compositor->GetMainFormat();
-            shadowRastState = compositor->CreateState(0, 0, width, height, compositor->GetMainFormat());
-
-            Log(INFO, "Allocated %d bytes for the shadow buffer state.", width * height * GetFormatStride(format));
-
-            shadowRastState->GetRasterizer().FillRectangle(0, 0, width, height, color);
+            shadow.state = compositor->CreateState(0, 0, width, height, static_cast<uint32_t>(alpha) << 24);
+            shadow.alpha = alpha;
         }
 
-        compositor->Enqueue(*shadowRastState);
+        compositor->Enqueue(*shadow.state);
     }
 
     void Manager::ApplyTransparency()
@@ -1214,7 +1203,7 @@ namespace grvl {
         }
         // Apply transparency
         if(currentTransparency < 1.0f) {
-            DrawShadowBuffer(0xff - 0xff * currentTransparency);
+            DrawShadowBuffer(fadeShadow, 0xff - 0xff * currentTransparency);
         }
     }
 
