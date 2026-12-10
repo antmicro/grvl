@@ -29,6 +29,17 @@
 
 namespace grvl {
 
+    namespace {
+        // The color with its alpha scaled by how much of a pixel it covers, for antialiasing: blended onto the
+        // pixel, it keeps its own color at the edges even where the pixel is (partly) transparent, as it is in a
+        // component's state, instead of mixing in the transparent pixel's color.
+        uint32_t WithCoverage(uint32_t color, float coverage)
+        {
+            const float alpha = (color >> 24) * std::clamp(coverage, 0.0f, 1.0f);
+            return (color & 0x00FFFFFF) | (static_cast<uint32_t>(std::lround(alpha)) << 24);
+        }
+    } // namespace
+
     void SoftwareRasterizer::BeginFrame()
     {
         // do nothing
@@ -497,25 +508,21 @@ namespace grvl {
         uint32_t endingXPos = static_cast<uint32_t>(std::floor(EndX));
         uint32_t endingYPos = static_cast<uint32_t>(std::floor(EndY));
 
-        uint32_t pixelRGB = ReadPixel(startingXPos, startingYPos);
         float XPart = 1.0f - (Xpos - static_cast<float>(startingXPos));
         float YPart = 1.0f - (Ypos - static_cast<float>(startingYPos));
-        DrawPixel(startingXPos, startingYPos, InterpolateColors(pixelRGB, RGB_Code, XPart * YPart));
+        BlendPixel(startingXPos, startingYPos, WithCoverage(RGB_Code, XPart * YPart));
 
-        pixelRGB = ReadPixel(startingXPos, endingYPos);
         XPart = 1.0f - (Xpos - static_cast<float>(startingXPos));
         YPart = 1.0f - (endingYPos - static_cast<float>(Ypos));
-        DrawPixel(startingXPos, endingYPos, InterpolateColors(pixelRGB, RGB_Code, XPart * YPart));
+        BlendPixel(startingXPos, endingYPos, WithCoverage(RGB_Code, XPart * YPart));
 
-        pixelRGB = ReadPixel(endingXPos, startingYPos);
         XPart = 1.0f - (endingXPos - static_cast<float>(Xpos));
         YPart = 1.0f - (Ypos - static_cast<float>(startingYPos));
-        DrawPixel(endingXPos, startingYPos, InterpolateColors(pixelRGB, RGB_Code, XPart * YPart));
+        BlendPixel(endingXPos, startingYPos, WithCoverage(RGB_Code, XPart * YPart));
 
-        pixelRGB = ReadPixel(endingXPos, endingYPos);
         XPart = 1.0f - (endingXPos - static_cast<float>(Xpos));
         YPart = 1.0f - (endingYPos - static_cast<float>(Ypos));
-        DrawPixel(endingXPos, endingYPos, InterpolateColors(pixelRGB, RGB_Code, XPart * YPart));
+        BlendPixel(endingXPos, endingYPos, WithCoverage(RGB_Code, XPart * YPart));
     }
 
     void SoftwareRasterizer::BlendPixel(uint32_t Xpos, uint32_t Ypos, uint32_t RGB_Code) const
@@ -631,7 +638,7 @@ namespace grvl {
                     - radius;
 
                 if(dist >= -0.5f && dist <= 0.5f) {
-                    DrawPixel(curX, curY, InterpolateColors(color, ReadPixel(curX, curY), dist + 0.5f));
+                    BlendPixel(curX, curY, WithCoverage(color, 0.5f - dist));
                 }
             }
 

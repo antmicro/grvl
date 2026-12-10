@@ -176,6 +176,37 @@ TEST_CASE("Rounded components keep their corners transparent on a framebuffer wi
     REQUIRE((ReadPixel(compositor, Format::XRGB8888, width, width / 2, height / 2) & 0x00FFFFFF) == 0x0000FF00);
 }
 
+TEST_CASE("Antialiased edges drawn on a transparent state keep their color", "[compositor]")
+{
+    CompositorEnvironment environment;
+    constexpr int width = 24;
+    constexpr int height = 24;
+    SoftwareCompositor compositor(width, height, Format::XRGB8888);
+
+    // a red disc and a red slanted line, both antialiased, on a transparent state shown over white
+    auto background = compositor.CreateState(0, 0, width, height, 0xFFFFFFFFu);
+    auto shapes = compositor.CreateState(0, 0, width, height, Format::ARGB8888);
+    shapes->GetRasterizer().FillCircle(8, 8, 5, 0xFFFF0000);
+    shapes->GetRasterizer().DrawLine(3.0f, 20.0f, 21.0f, 14.0f, 0xFFFF0000, 3.0f);
+    compositor.Enqueue(*background);
+    compositor.Enqueue(*shapes);
+    compositor.WaitForQueue();
+
+    // Red over white keeps the red channel full everywhere: the edges fade to white, not through a darker red
+    int edges = 0;
+    for(int y = 0; y < height; ++y) {
+        for(int x = 0; x < width; ++x) {
+            const uint32_t pixel = ReadPixel(compositor, Format::XRGB8888, width, x, y);
+            INFO("pixel " << x << "," << y << ": " << std::hex << pixel);
+            REQUIRE((pixel & 0x00FF0000) == 0x00FF0000);
+            const uint32_t green = (pixel >> 8) & 0xFF;
+            edges += green > 0 && green < 0xFF;
+        }
+    }
+    // there were antialiased edges to check
+    REQUIRE(edges > 10);
+}
+
 TEST_CASE("Rotated compositor shows the frame turned by 90 degrees", "[compositor]")
 {
     CompositorEnvironment environment;
