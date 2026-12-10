@@ -312,11 +312,34 @@ Derives all attributes from `Button` with the addition of:
 * onSwitchOFF - callback executed when switching to inactive state
 * stateIndicatorWidth/stateIndicatorHeight - size dimensions of state indicator
 * stateIndicatorArcRadius - arc radius of state indicator
+* showStateIndicator - defaults to true; set to false for a toggle using the standard Button renderer and click handling (no slide gesture)
+* state - initial ON/OFF state (default false)
+* switchOnBackgroundColor, switchOnTextColor, switchOnIcoColor - latched ON colors in toggle mode; default to the corresponding active colors if omitted
+
+In toggle mode, the normal Button layout and image attributes apply, including
+`alignment`, `contentLayout`, `imageTextGap`, `padding`, and explicit image positions.
+Images are drawn as ordinary Button images, without switching their frame on toggle.
+The normal active colors are used while pressed; the latched ON colors take
+precedence over focus highlighting when not pressed. Use distinct active and
+switchOn colors to distinguish a focused OFF button from an ON button.
+The three switchOn colors and `switchState` are also accessible in JavaScript.
 
 #### Example
 
 ```xml
 <SwitchButton id="test_switch" x="0" y="60" width="80" height="50" stateIndicatorArcRadius="5" stateIndicatorWidth="20" stateIndicatorHeight="20" foregroundColor="#fffcba03" backgroundColor="#ffffffff" font="roboto" onSwitchON="SwitchCallback" onSwitchOFF="SwitchCallback" />
+```
+
+For a toggle with an inline image and label:
+
+```xml
+<SwitchButton id="wifi" x="0" y="0" width="180" height="48"
+    showStateIndicator="false" state="false"
+    image="wifi" text="Wi-Fi" font="normal"
+    contentLayout="Inline" alignment="Left" padding="12" imageTextGap="8"
+    backgroundColor="#FF303030" activeBackgroundColor="#FF505050"
+    switchOnBackgroundColor="#FF3070D0"
+    onSwitchON="EnableWifi" onSwitchOFF="DisableWifi" />
 ```
 
 ### Checkbox
