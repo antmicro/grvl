@@ -122,7 +122,8 @@ namespace grvl {
         virtual void PrepareContent(ContentManager* contentManager);
         virtual void CancelPreparingContent(ContentManager* contentManager);
 
-        void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Redraw(Painter& rasterizer, int32_t x, int32_t y) override;
 
     protected:
         std::string Description {};
@@ -133,7 +134,7 @@ namespace grvl {
         Component* Parent { nullptr };
 
         // This image is used to make rounding corners. It should be an antialiased circle.
-        Image roundingImage {};
+        Image roundingImage {}; // TODO: Remove and render antialiased circles in the Redraw function.
     };
 
 } /* namespace grvl */

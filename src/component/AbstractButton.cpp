@@ -45,11 +45,13 @@ namespace grvl {
     void AbstractButton::SetText(const char* text)
     {
         Text = std::string(text);
+        InvalidateState();
     }
 
     void AbstractButton::SetImage(const Image& image)
     {
         ButtonImage = image;
+        InvalidateState();
     }
 
     Font* AbstractButton::GetButtonFont()
@@ -60,6 +62,7 @@ namespace grvl {
     void AbstractButton::SetTextFont(Font* font)
     {
         ButtonFont = font;
+        InvalidateState();
     }
 
     void AbstractButton::ClearButtonFont()
@@ -92,6 +95,12 @@ namespace grvl {
 
         const std::string font = xml.Attribute("font").ElseStyle().GetOr("normal");
         this->SetTextFont(man->GetFontPointer(font.c_str()));
+    }
+
+    void AbstractButton::InvalidateState()
+    {
+        Component::InvalidateState();
+        rastState = nullptr;
     }
 
     void AbstractButton::PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder)

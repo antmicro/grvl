@@ -24,8 +24,7 @@ namespace {
             painter = new grvl::SoftwareRasterizer();
             painter->SetRotation(false);
             painter->SetDisplaySize(displayWidth, displayHeight);
-            painter->CreateFramebuffersCollection(grvl::Format::ARGB8888, memory.data(), memory.data());
-            painter->InitFramebuffersCollection();
+            painter->AssignBuffer(reinterpret_cast<uint8_t*>(memory.data()), grvl::Format::ARGB8888);
         }
 
         ~LineEnvironment()

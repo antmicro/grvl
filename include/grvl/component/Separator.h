@@ -18,10 +18,9 @@
 #define GRVL_SEPARATOR_H_
 
 #include <grvl/component/Component.h>
+#include <grvl/render/RasterizerState.h>
 
 #include <cstdint>
-#include <string>
-#include <unordered_map>
 
 namespace grvl {
 
@@ -45,7 +44,11 @@ namespace grvl {
 
         static Separator* BuildFromXML(XmlElement xml);
 
-        void Draw(Painter& Painter, int32_t ParentX, int32_t ParentY) override;
+        void Draw(Compositor& compositor, int32_t ParentX, int32_t ParentY) override;
+        void Redraw(Painter& rasterizer, int32_t x, int32_t y) override;
+
+    private:
+        DelOnCopy<RasterizerState> rastState;
     };
 
 } /* namespace grvl */

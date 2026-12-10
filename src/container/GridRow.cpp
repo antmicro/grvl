@@ -1,4 +1,4 @@
-// Copyright 2014-2024 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -17,6 +17,8 @@
 #include <grvl/Manager.h>
 #include <grvl/component/Button.h>
 #include <grvl/container/GridRow.h>
+#include <grvl/render/Compositor.h>
+#include <grvl/render/RasterizerState.h>
 
 namespace grvl {
 
@@ -75,7 +77,7 @@ namespace grvl {
         ReorderElements();
     }
 
-    void GridRow::Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY)
+    void GridRow::Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
     {
         if(!Visible || Width <= 0 || Height <= 0) {
             return;
@@ -84,15 +86,26 @@ namespace grvl {
         int32_t RenderX = ParentRenderX + X;
         int32_t RenderY = ParentRenderY + Y;
 
-        painter.PushDrawingBound(RenderX, RenderY, RenderX + Width, RenderY + Height);
+        compositor.EnqueueDrawingBound({ RenderX, RenderY, RenderX + Width, RenderY + Height });
 
-        painter.FillRectangle(RenderX, RenderY, Width, Height, BackgroundColor);
-
-        for(uint32_t i = 0; i < Elements.size(); i++) {
-            Elements[i]->Draw(painter, RenderX, RenderY);
+        if((BackgroundColor & 0xFF000000U) != 0) {
+            if(backgroundState == nullptr) {
+                backgroundState = compositor.CreateState(RenderX, RenderY, Width, Height, BackgroundColor);
+            }
+            backgroundState->SetPosition(RenderX, RenderY);
+            compositor.Enqueue(*backgroundState);
         }
 
-        painter.PopDrawingBound();
+        for(uint32_t i = 0; i < Elements.size(); i++) {
+            Elements[i]->Draw(compositor, RenderX, RenderY);
+        }
+
+        compositor.EnqueueDrawingBoundPop();
+    }
+
+    void GridRow::Redraw(Painter& rasterizer, int32_t x, int32_t y)
+    {
+        Log(ERROR, "GridRow::Redraw is not implemented. You probably wanted to use ::Draw instead.");
     }
 
     void GridRow::SetElementWidth(int32_t elementWidth)

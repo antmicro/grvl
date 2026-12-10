@@ -1,4 +1,4 @@
-// Copyright 2014-2024 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -16,6 +16,8 @@
 
 #include <grvl/Manager.h>
 #include <grvl/component/SwitchButton.h>
+#include <grvl/render/Compositor.h>
+#include <grvl/render/RasterizerState.h>
 
 namespace grvl {
 
@@ -68,10 +70,10 @@ namespace grvl {
         return new SwitchButton(*this);
     }
 
-    void SwitchButton::Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY)
+    void SwitchButton::Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
     {
         if(!showStateIndicator) {
-            Button::Draw(painter, ParentRenderX, ParentRenderY);
+            Button::Draw(compositor, ParentRenderX, ParentRenderY);
             return;
         }
 
@@ -79,8 +81,21 @@ namespace grvl {
             return;
         }
 
-        int32_t RenderX = ParentRenderX + X;
-        int32_t RenderY = ParentRenderY + Y;
+        if(rastState == nullptr) {
+            rastState = compositor.CreateState(ParentRenderX + X, ParentRenderY + Y, Width, Height,
+                                               compositor.GetMainFormat());
+            Redraw(rastState->GetRasterizer(), 0, 0);
+        }
+
+        rastState->SetPosition(ParentRenderX + X, ParentRenderY + Y);
+        compositor.Enqueue(*rastState);
+    }
+
+    void SwitchButton::Redraw(Painter& rasterizer, int32_t x, int32_t y)
+    {
+        if(!Visible || Width <= 0 || Height <= 0) {
+            return;
+        }
 
         // Late image assignment
         if(Height + Width <= 0 && !ButtonImage.IsEmpty()) {
@@ -89,12 +104,12 @@ namespace grvl {
         }
 
         if(switchState) {
-            DrawActiveState(painter, RenderX, RenderY, Width, Height);
+            DrawActiveState(rasterizer, x, y, Width, Height);
         } else {
-            DrawInactiveState(painter, RenderX, RenderY, Width, Height);
+            DrawInactiveState(rasterizer, x, y, Width, Height);
         }
 
-        DrawBorderIfNecessary(painter, RenderX, RenderY, Width, Height);
+        DrawBorderIfNecessary(rasterizer, x, y, Width, Height);
     }
 
     Button::RenderColors SwitchButton::GetRenderColors() const
@@ -128,7 +143,7 @@ namespace grvl {
     {
         if(!ButtonImage.IsEmpty()) {
             ButtonImage.SetActiveFrame(1);
-            ButtonImage.Draw(painter, RenderX, RenderY);
+            ButtonImage.Redraw(painter, RenderX, RenderY);
         }
 
         uint32_t padding = (RenderHeight - stateIndicatorHeight) / 2;
@@ -145,7 +160,7 @@ namespace grvl {
     {
         if(!ButtonImage.IsEmpty()) {
             ButtonImage.SetActiveFrame(0);
-            ButtonImage.Draw(painter, RenderX, RenderY);
+            ButtonImage.Redraw(painter, RenderX, RenderY);
             return;
         }
 
@@ -182,10 +197,10 @@ namespace grvl {
 
         if(!showStateIndicator || previousSwitchState == switchState) {
             if(!switchState) {
-                switchState = true;
+                SetSwitchState(true);
                 Manager::GetInstance().GetEventsQueueInstance().push(&onSwitchON);
             } else if(switchState) {
-                switchState = false;
+                SetSwitchState(false);
                 Manager::GetInstance().GetEventsQueueInstance().push(&onSwitchOFF);
             }
         }
@@ -194,7 +209,10 @@ namespace grvl {
 
     void SwitchButton::SetSwitchState(bool state)
     {
-        switchState = state;
+        if(switchState != state) {
+            switchState = state;
+            InvalidateState();
+        }
     }
 
     bool SwitchButton::GetSwitchState() const
@@ -205,16 +223,19 @@ namespace grvl {
     void SwitchButton::SetStateIndicatorWidth(uint32_t value)
     {
         stateIndicatorWidth = value;
+        InvalidateState();
     }
 
     void SwitchButton::SetStateIndicatorHeight(uint32_t value)
     {
         stateIndicatorHeight = value;
+        InvalidateState();
     }
 
     void SwitchButton::SetStateIndicatorArcRadius(uint32_t value)
     {
         stateIndicatorArcRadius = value;
+        InvalidateState();
     }
 
     SwitchButton* SwitchButton::BuildFromXML(XmlElement xml)
@@ -273,10 +294,10 @@ namespace grvl {
 
         if(!previousSwitchState) {
             if(StartX < Width / 2 && DeltaX > Width / 2) {
-                switchState = true; // NOLINT
+                SetSwitchState(true); // NOLINT
             } // Slide detected
             else {
-                switchState = false;
+                SetSwitchState(false);
             }
 
             if(StartX > Width / 2 && DeltaX < -Width / 3) {
@@ -284,10 +305,10 @@ namespace grvl {
             } // Ignore slide
         } else if(previousSwitchState) {
             if(StartX > Width / 2 && DeltaX < -Width / 2) {
-                switchState = false; // NOLINT
+                SetSwitchState(false); // NOLINT
             } // Slide detected
             else {
-                switchState = true;
+                SetSwitchState(true);
             }
 
             if(StartX < Width / 2 && DeltaX > Width / 3) {

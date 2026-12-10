@@ -17,12 +17,15 @@
 #ifndef GRVL_GRAPH_H_
 #define GRVL_GRAPH_H_
 
+#include <grvl/Misc.h>
 #include <grvl/Painter.h>
 #include <grvl/component/Component.h>
+#include <grvl/render/RasterizerState.h>
 
 #include <limits>
 
 namespace grvl {
+    class Compositor;
 
     class Graph : public Component {
     public:
@@ -45,8 +48,8 @@ namespace grvl {
         void SetTextColor(uint32_t textColor);
         void SetTextFont(Font* font);
 
-        void SetStartingGradientColor(uint32_t startingGradientColor) { GradientStartColor = startingGradientColor; }
-        void SetEndingGradientColor(uint32_t endingGradientColor) { GradientEndColor = endingGradientColor; }
+        void SetStartingGradientColor(uint32_t startingGradientColor);
+        void SetEndingGradientColor(uint32_t endingGradientColor);
 
         void AddData(float value);
         void ClearData();
@@ -54,13 +57,19 @@ namespace grvl {
         float GetGraphMinValue() const { return graphMinValue; }
         float GetGraphMaxValue() const { return graphMaxValue; }
 
-        void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Redraw(Painter& painter, int32_t x, int32_t y) override;
 
         void PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder) override;
         static duk_ret_t JSAddDataWrapper(duk_context* ctx);
         static duk_ret_t JSClearDataWrapper(duk_context* ctx);
 
+    protected:
+        void InvalidateState() override;
+
     private:
+        DelOnCopy<RasterizerState> rastState;
+
         uint32_t HorizontalPadding { 0 };
         uint32_t TopPadding { 0 };
         uint32_t BottomPadding { 0 };

@@ -1,4 +1,4 @@
-// Copyright 2014-2024 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -17,6 +17,8 @@
 #include <grvl/Manager.h>
 #include <grvl/component/CircleProgressBar.h>
 #include <grvl/grvl.h>
+#include <grvl/render/Compositor.h>
+#include <grvl/render/RasterizerState.h>
 
 namespace grvl {
 
@@ -43,7 +45,28 @@ namespace grvl {
         return result;
     }
 
-    void CircleProgressBar::Draw(Painter& painter, int32_t ParentX, int32_t ParentY)
+    void CircleProgressBar::Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
+    {
+        if(!Visible || Width <= 0 || Height <= 0) {
+            return;
+        }
+
+        if(rastState == nullptr) {
+            // TODO: X and Y for the CircleProgressBar are inconsistent relative to the rest of components.
+            // X and Y here signify the center of the circle, while for the rest of components it only shows the
+            // upper-left corner. When this inconsistency which stems from the DrawArc function gets eliminated, we can
+            // remove the method we are in right now altogether in favor of using the one provided by the ProgressBar
+            // class.
+            rastState = compositor.CreateState(ParentRenderX + X - Width / 2, ParentRenderY + Y - Height / 2,
+                                               Width, Height, compositor.GetMainFormat());
+            Redraw(rastState->GetRasterizer(), Width / 2, Height / 2);
+        }
+
+        rastState->SetPosition(ParentRenderX + X - Width / 2, ParentRenderY + Y - Height / 2);
+        compositor.Enqueue(*rastState);
+    }
+
+    void CircleProgressBar::Redraw(Painter& rasterizer, int32_t x, int32_t y)
     {
         if(!Visible) {
             return;
@@ -81,12 +104,12 @@ namespace grvl {
             endColor = EndColor;
         }
 
-        painter.DrawArc(ParentX + X, ParentY + Y, Radius, StartAngle, middleAngle, Thickness, StartColor, endColor);
+        rasterizer.DrawArc(x, y, Radius, StartAngle, middleAngle, Thickness, StartColor, endColor);
         if(BackgroundColor) { // Do not draw when background is transparent
-            painter.DrawArc(ParentX + X, ParentY + Y, Radius, middleAngle, EndAngle, Thickness, BackgroundColor, BackgroundColor);
+            rasterizer.DrawArc(x, y, Radius, middleAngle, EndAngle, Thickness, BackgroundColor, BackgroundColor);
         }
 
-        DrawBorderIfNecessary(painter, ParentX + X, ParentY + Y, Width, Height);
+        DrawBorderIfNecessary(rasterizer, x, y, Width, Height);
     }
 
     void CircleProgressBar::SetStartAngle(float angle)

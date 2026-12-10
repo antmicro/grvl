@@ -1,4 +1,4 @@
-// Copyright 2014-2024 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -15,6 +15,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <grvl/component/Ico.h>
+#include <grvl/render/Compositor.h>
+#include <grvl/render/RasterizerState.h>
 
 namespace grvl {
 
@@ -38,6 +40,7 @@ namespace grvl {
         if(IcoFont) {
             AdjustSize();
         }
+        InvalidateState();
     }
 
     Font* Ico::GetIcoFont() const
@@ -51,28 +54,51 @@ namespace grvl {
         if(IcoChar) {
             AdjustSize();
         }
+        InvalidateState();
     }
 
-    void Ico::Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY)
+    void Ico::Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
     {
         if(!Visible) {
             return;
         }
 
+        const int32_t drawX = ParentRenderX + X;
+        const int32_t drawY = ParentRenderY + Y;
+
+        if(rastState == nullptr) {
+            rastState = compositor.CreateState(
+                drawX, drawY, Width, Height, compositor.GetMainFormat());
+            Redraw(rastState->GetRasterizer(), 0, 0);
+        } else {
+            rastState->SetPosition(drawX, drawY);
+        }
+
+        compositor.Enqueue(*rastState);
+    }
+
+    void Ico::Redraw(Painter& painter, int32_t x, int32_t y)
+    {
         if(IcoChar != -1 && IcoFont != NULL) {
             if(BorderArcRadius > 0 && BorderType == BorderTypeBits::BOX) {
-                painter.FillRoundRectangle(ParentRenderX + X, ParentRenderY + Y, Width, Height, BackgroundColor, BorderArcRadius);
+                painter.FillRoundRectangle(x, y, Width, Height, BackgroundColor, BorderArcRadius);
             } else {
-                painter.FillRectangle(ParentRenderX + X, ParentRenderY + Y, Width, Height, BackgroundColor);
+                painter.FillRectangle(x, y, Width, Height, BackgroundColor);
             }
 
-            uint16_t BeginX = X + (Width / 2) - (IcoFont->GetCharWidth((uint32_t)IcoChar) / 2);
-            uint16_t BeginY = Y + (Height / 2) + (IcoFont->GetFontHeight() / 2);
+            const uint16_t BeginX = (Width / 2) - (IcoFont->GetCharWidth((uint32_t)IcoChar) / 2);
+            const uint16_t BeginY = (Height / 2) + (IcoFont->GetFontHeight() / 2);
 
-            painter.DisplayAntialiasedChar(IcoFont, BeginX + ParentRenderX, BeginY + ParentRenderY, IcoChar, ForegroundColor);
+            painter.DisplayAntialiasedChar(IcoFont, BeginX + x, BeginY + y, IcoChar, ForegroundColor);
 
-            DrawBorderIfNecessary(painter, ParentRenderX + X, ParentRenderY + Y, Width, Height);
+            DrawBorderIfNecessary(painter, x, y, Width, Height);
         }
+    }
+
+    void Ico::InvalidateState()
+    {
+        Component::InvalidateState();
+        rastState = nullptr;
     }
 
     void Ico::AdjustSize()

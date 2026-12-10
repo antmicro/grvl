@@ -58,8 +58,13 @@ namespace grvl {
         void SetDisplaySize(int32_t x, int32_t y);
 
         /// Creates the framebuffers that will be used by the painter, or uses the ones provided
-        virtual void CreateFramebuffersCollection(Format fmt, void* framebuffer_1 = nullptr, void* framebuffer_2 = nullptr) = 0;
-        virtual void InitFramebuffersCollection() = 0;
+        [[deprecated("Painter may not have a pixel framebuffer anymore and the SoftwareRasterizer has only one framebuffer."
+                     "Use SoftwareRasterizer::AssignBuffer instead.")]]
+        virtual void CreateFramebuffersCollection(Format fmt, void* framebuffer_1 = nullptr, void* framebuffer_2 = nullptr)
+            = 0;
+        [[deprecated("For Removal")]]
+        virtual void InitFramebuffersCollection()
+            = 0;
 
         void SetContentManager(ContentManager* cm);
         ContentManager* GetContentManager();
@@ -142,9 +147,6 @@ namespace grvl {
 
         /// Draw a solid-color rectangle
         virtual void FillRectangle(int32_t x, int32_t y, int32_t width, int32_t height, uint32_t color) const = 0;
-
-        /// Draw a semi-transparent screen overlay
-        virtual void ShadowBuffer(uint8_t alpha) = 0;
 
         // Called at the end of frame, TODO rename to EndFrame()?
         virtual void SwapBuffers() = 0;

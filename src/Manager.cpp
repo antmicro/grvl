@@ -22,7 +22,9 @@
 #include <cassert>
 #include <grvl/File.h>
 #include <grvl/JSEngine.h>
+#include <grvl/render/SoftwareCompositor.h>
 #include <grvl/render/SoftwareRasterizer.h>
+#include <grvl/render/SoftwareRasterizerState.h>
 #include <iomanip>
 #include <sstream>
 
@@ -241,7 +243,7 @@ namespace grvl {
 
     static constexpr auto defaultScrollingDuration = 400;
 
-    Manager::Manager(uint32_t width, uint32_t height, Painter* rasterizer)
+    Manager::Manager(uint32_t width, uint32_t height, std::unique_ptr<Compositor> compositor)
         : flips(0)
         , TopPanel(nullptr)
         , BottomPanel(nullptr)
@@ -258,6 +260,7 @@ namespace grvl {
         , LoadingImageVisible(true)
         , CurrentPopup(NULL)
         , ScrollingDuration(defaultScrollingDuration)
+        , compositor(std::move(compositor))
         , previousTouchState(false)
         , touchToPopup(false)
         , timeoutedPopupMode(false)
@@ -280,12 +283,6 @@ namespace grvl {
         this->width = width;
         this->height = height;
 
-        rasterizer->SetDisplaySize(width, height);
-        rasterizer->SetContentManager(&contentManager);
-        rasterizer->SetBackgroundColor(0xFF000000);
-
-        this->painter.reset(rasterizer);
-
         this->last_input_timestamp.store(grvl::Callbacks()->get_timestamp());
         this->last_redraw_timestamp.store(0);
 
@@ -299,21 +296,10 @@ namespace grvl {
         AddCallbackToContainer("ShowPopup", ShowPopupCallback);
     }
 
-    static SoftwareRasterizer* CreateSoftwarePainter(bool rotate90, uint32_t width, uint32_t height, Format format, void* framebuffer_1, void* framebuffer_2)
-    {
-        auto rasterizer = new SoftwareRasterizer();
-
-        rasterizer->SetRotation(rotate90);
-        rasterizer->SetDisplaySize(width, height);
-        rasterizer->CreateFramebuffersCollection(format, framebuffer_1, framebuffer_2);
-        rasterizer->InitFramebuffersCollection();
-
-        return rasterizer;
-    }
-
     Manager::Manager(uint32_t width, uint32_t height, Format format, bool rotate90, void* framebuffer_1, void* framebuffer_2)
-        : Manager(width, height, CreateSoftwarePainter(rotate90, width, height, format, framebuffer_1, framebuffer_2))
+        : Manager(width, height, std::make_unique<SoftwareCompositor>(width, height, format))
     {
+        Log(WARN, "Using a deprecated Manager constructor. SoftwareCompositor will be used.");
     }
 
     static Format GuessFormatByStride(int bpp)
@@ -373,7 +359,7 @@ namespace grvl {
 
     Manager& Manager::SetBackgroundColor(uint32_t color)
     {
-        painter->SetBackgroundColor(color);
+        Log(WARN, "Manager::SetBackgroundColor is deprecated and does nothing.");
         return *this;
     }
 
@@ -520,16 +506,16 @@ namespace grvl {
 
         AnimationWindowOffset = width;
 
-        painter->SetActiveBuffer((direction == 1) ? 1 : 0);
-        startScreen->Draw(*painter, 0, startHeadersHeight);
+        startScreen->Draw(*compositor, 0, startHeadersHeight);
 
-        painter->SetActiveBuffer((direction == 1) ? 0 : 1);
         targetScreen->Draw(
-            *painter, 0, targetHeadersHeight);
+            *compositor, 0, targetHeadersHeight);
 
         if(targetHeadersHeight) { // Fill space under header
-            painter->FillRectangle(0, (uint32_t)GetTopPanelHeight(), (uint32_t)targetScreen->GetWidth(),
-                                   (uint32_t)targetHeadersHeight, (uint32_t)targetScreen->GetBackgroundColor());
+            animateTargetHeaderRastState = compositor->CreateState(
+                0, GetTopPanelHeight(), targetScreen->GetWidth(),
+                targetHeadersHeight, targetScreen->GetBackgroundColor());
+            compositor->Enqueue(*animateTargetHeaderRastState);
         }
 
         BeginTimestamp = grvl::Callbacks()->get_timestamp();
@@ -546,13 +532,6 @@ namespace grvl {
         ManagerState = Refreshing;
         SetLoadingImageVisibility(0);
         Draw();
-
-#ifdef ZEPHYR
-        LOG_HEXDUMP_INF((void*)painter->GetBuffer(0), 64, "p0");
-        LOG_HEXDUMP_INF((void*)painter->GetBuffer(1), 64, "p1");
-        LOG_HEXDUMP_INF((void*)painter->GetBuffer(2), 64, "p2");
-        LOG_HEXDUMP_INF((void*)painter->GetBuffer(3), 64, "p3");
-#endif
     }
 
     Manager& Manager::SetLoadingImageVisibility(uint8_t visible)
@@ -573,9 +552,9 @@ namespace grvl {
                 uint32_t activeFrame = (grvl::Callbacks()->get_timestamp() % freqTwicePerSecond) / ceil((double)freqTwicePerSecond / frames);
                 LoadingImage.SetActiveFrame(activeFrame);
             }
-            LoadingImage.Draw(*painter, 0, 0);
+            LoadingImage.Draw(*compositor, 0, 0);
             if(!LogoImage.IsEmpty()) {
-                LogoImage.Draw(*painter, 0, 0);
+                LogoImage.Draw(*compositor, 0, 0);
             }
         }
     }
@@ -595,7 +574,7 @@ namespace grvl {
 
     Manager& Manager::AddImageContentToContainer(std::string name, ImageContent* image)
     {
-        if(painter->IsRotated())
+        if(compositor->IsRotated())
             if(!image->IsRotated())
                 image->Rotate90();
 
@@ -654,7 +633,7 @@ namespace grvl {
             || keyActive
             || timeoutedPopupMode
             || TouchEvent.GetState() != Touch::Idle
-            || painter->IsNextFrameRequested();
+            || compositor->InhibitionRequested();
     }
 
     Manager& Manager::AddFontToFontContainer(const std::string& name, Font* font)
@@ -1002,7 +981,11 @@ namespace grvl {
 
     uintptr_t Manager::GetFramebufferPointer(Manager::BufferName name) const
     {
-        return painter->GetBuffer(name);
+        if(SoftwareCompositor* swCompositor = dynamic_cast<SoftwareCompositor*>(compositor.get())) {
+            return reinterpret_cast<uintptr_t>(swCompositor->GetFramebufferPointer());
+        } else {
+            return 0;
+        }
     }
 
     bool Manager::ShouldRedraw()
@@ -1050,19 +1033,16 @@ namespace grvl {
     void Manager::Draw()
     {
         last_redraw_timestamp.store(grvl::Callbacks()->get_timestamp());
-        Guard lock { DrawMutex };
-
-        painter->ClearNextFrameRequest();
-        painter->ResetDrawingBounds();
-        painter->BeginFrame();
+        compositor->ClearInactivityInhibition();
 
         switch(ManagerState) {
             case Loading: {
-                painter->SetActiveBuffer(painter->GetSwapperValue() ? 2 : 3);
-                painter->FillRectangle(0, 0, width, height, painter->GetBackgroundColor());
+                if(bgRastState == nullptr) {
+                    bgRastState = compositor->CreateState(0, 0, width, height, ActiveScreen->GetBackgroundColor());
+                }
+                compositor->Enqueue(*bgRastState);
                 DrawNextLoadingFrame();
                 ApplyTransparency();
-                painter->SwapBuffers();
                 return;
             }
             case ToTheLeft:
@@ -1077,15 +1057,14 @@ namespace grvl {
                         TopPanel->SetVisible(ActiveScreen->GetGlobalPanelVisibility());
                     }
                     ManagerState = Refreshing;
-                    grvl::Callbacks()->set_layer_pointer(painter->GetBuffer(0));
-                    painter->FillRectangle(0, 0, width, height, COLOR_ARGB8888_TRANSPARENT);
+                    grvl::Callbacks()->set_layer_pointer(GetFramebufferPointer(BufferName::Visible1));
                 }
                 break;
             }
             case Refreshing: {
                 if(ActiveScreen) {
                     ActiveScreen->SetSize(width, height - GetTotalHeadersHeight() - GetBottomPanelHeight());
-                    ActiveScreen->Draw(*painter, 0, GetTotalHeadersHeight());
+                    ActiveScreen->Draw(*compositor, 0, GetTotalHeadersHeight());
                 }
                 break;
             }
@@ -1096,15 +1075,15 @@ namespace grvl {
         }
 
         if(TopPanel && TopPanel->IsVisible() && GetGlobalTopPanelVisibility()) {
-            TopPanel->Draw(*painter, 0, 0);
+            TopPanel->Draw(*compositor, 0, 0);
         }
 
         if(ActiveScreen && ActiveScreen->GetHeader() && ActiveScreen->GetHeader()->IsVisible()) {
-            ActiveScreen->GetHeader()->Draw(*painter, 0, GetTopPanelHeight());
+            ActiveScreen->GetHeader()->Draw(*compositor, 0, GetTopPanelHeight());
         }
 
         if(BottomPanel && BottomPanel->IsVisible()) {
-            BottomPanel->Draw(*painter, 0, height - GetBottomPanelHeight());
+            BottomPanel->Draw(*compositor, 0, height - GetBottomPanelHeight());
         }
 
         if(ActiveScreen && ActiveScreen->GetCollectionSize() > 0) {
@@ -1112,8 +1091,8 @@ namespace grvl {
         }
 
         if(CurrentPopup && CurrentPopup->IsVisible()) {
-            painter->ShadowBuffer(0x7F);
-            CurrentPopup->Draw(*painter, 0, 0);
+            DrawShadowBuffer(0x7F);
+            CurrentPopup->Draw(*compositor, 0, 0);
         }
 
         ApplyTransparency();
@@ -1121,15 +1100,18 @@ namespace grvl {
         // Debug touch point
         static constexpr auto touchDelay = 2000;
         if(debugDot && (TouchEvent.GetState() != Touch::Idle || PointerTimestamp > (grvl::Callbacks()->get_timestamp() - touchDelay))) {
-            static constexpr auto maxAlpha = 0xff;
-            uint8_t alpha = maxAlpha - ((float)(grvl::Callbacks()->get_timestamp() - PointerTimestamp) / touchDelay) * maxAlpha;
-            painter->FillCircle(TouchEvent.GetCurrentX(), TouchEvent.GetCurrentY(), 5, // NOLINT
-                                alpha << 24 | (0x00FFFFFF & COLOR_ARGB8888_RED)); // NOLINT
+            if(debugDotRastState == nullptr) {
+                debugDotRastState = compositor->CreateState(0, 0, 12, 12, compositor->GetMainFormat());
+                debugDotRastState->GetRasterizer().FillCircle(1, 1, 5, COLOR_ARGB8888_RED);
+            }
+            debugDotRastState->SetPosition(TouchEvent.GetCurrentX(), TouchEvent.GetCurrentY());
+            compositor->Enqueue(*debugDotRastState);
         }
 
-        render_callback(*painter);
+        compositor->WaitForQueue();
+        render_callback(compositor->GetFramebufferPainter());
         DrawOverlay();
-        painter->SwapBuffers();
+        compositor->FinishFrame();
         flips++;
     }
 
@@ -1152,7 +1134,7 @@ namespace grvl {
 
         int32_t y = 20;
         auto drawLine = [&](const std::string& text) {
-            painter->DrawString(font, 4, y, text, fg, bg);
+            compositor->GetFramebufferPainter().DrawString(font, 4, y, text, fg, bg);
             y += 20;
         };
 
@@ -1170,7 +1152,7 @@ namespace grvl {
 
         std::string res = std::to_string(GetWidth()) + "x" + std::to_string(GetHeight());
         drawLine("FPS: " + std::to_string(perf.fps) + " (~" + ftos(perf.mspt, 2) + "ms/t) " + res + config + (perf.status ? std::string(" ") + perf.status : ""));
-        drawLine(painter->GetDebugString());
+        drawLine(compositor->GetDebugString());
         drawLine(std::string("grvl: ") + GRVL_VER);
 
         if(!overlayInfo.empty()) {
@@ -1194,6 +1176,29 @@ namespace grvl {
         drawLine("T: " + ftos((script_ns + draw_ns + swap_ns) * ns_to_ms, 4) + "ms"); // total time spent per frame
     }
 
+    void Manager::DrawShadowBuffer(uint8_t alpha)
+    {
+        // TODO:
+        // This function is supposed to fill the whole screen with a semi-transparent (determined by alpha) color. A
+        // proper implementation of this would be a creation of a RasterizerState with a color specified, but a
+        // compositor does not support RasterizerStates with semi-transparent colors, because there is not "fill"
+        // function which works for semi-transparent colors in the Blitter yet. The temporary solution is to create a
+        // more general, arbitrary image RasterizerState and use it. The drawback is that we waste a bunch of memory
+        // and, probably, performance.
+        if(shadowRastState == nullptr) {
+            const uint32_t color = static_cast<uint32_t>(alpha) << 24;
+            const auto [width, height] = compositor->GetSize();
+            const auto format = compositor->GetMainFormat();
+            shadowRastState = compositor->CreateState(0, 0, width, height, compositor->GetMainFormat());
+
+            Log(INFO, "Allocated %d bytes for the shadow buffer state.", width * height * GetFormatStride(format));
+
+            shadowRastState->GetRasterizer().FillRectangle(0, 0, width, height, color);
+        }
+
+        compositor->Enqueue(*shadowRastState);
+    }
+
     void Manager::ApplyTransparency()
     {
         // Compute current transparency
@@ -1209,7 +1214,7 @@ namespace grvl {
         }
         // Apply transparency
         if(currentTransparency < 1.0f) {
-            painter->ShadowBuffer(0xff - 0xff * currentTransparency);
+            DrawShadowBuffer(0xff - 0xff * currentTransparency);
         }
     }
 
@@ -1231,31 +1236,45 @@ namespace grvl {
             XBegin = XCenter - CollectionImage.GetWidth() / 2 - (dotDistance / 2) - (dotDistance * ((numberOfDots / 2) - 1));
         }
 
+        if(XBegin - dotRadius < 0) {
+            return;
+        }
+
+        if(dotsRastState != nullptr) {
+            compositor->Enqueue(*dotsRastState);
+            return;
+        }
+
+        dotsRastState = compositor->CreateState(
+            XBegin, dotYPos,
+            dotDistance * numberOfDots + dotRadius * 2, dotRadius * 2,
+            compositor->GetMainFormat());
+        Painter* painter = &dotsRastState->GetRasterizer();
+
         // Drawing dots
         for(uint32_t i = 0; i < numberOfDots; i++) {
-            int32_t pos = XBegin + (dotDistance * i);
-            if(pos - dotRadius < 0 || pos + dotRadius > (int32_t)width) {
-                return;
-            }
+            int32_t pos = dotDistance * i;
             // Empty dot
             if(i + 1 != activeDot) {
                 if(CollectionImage.IsEmpty()) {
-                    painter->FillCircle(pos, dotYPos, dotRadius, dotColor);
+                    painter->FillCircle(pos, 0, dotRadius, dotColor);
                 } else {
                     CollectionImage.SetActiveFrame(0);
-                    CollectionImage.Draw(*painter, pos, dotYPos - CollectionImage.GetHeight() / 2);
+                    CollectionImage.Redraw(*painter, pos, 0);
                 }
             }
             // Filled dot
             else {
                 if(CollectionImage.IsEmpty()) {
-                    painter->FillCircle(pos, dotYPos, dotRadius, dotActiveColor);
+                    painter->FillCircle(pos, 0, dotRadius, dotActiveColor);
                 } else {
                     CollectionImage.SetActiveFrame(1);
-                    CollectionImage.Draw(*painter, pos, dotYPos - CollectionImage.GetHeight() / 2);
+                    CollectionImage.Redraw(*painter, pos, 0);
                 }
             }
         }
+
+        compositor->Enqueue(*dotsRastState);
     }
 
     int8_t Manager::IsLoadingIcoVisible() const
@@ -1783,7 +1802,7 @@ namespace grvl {
     Manager& Manager::SetLogoImage(const Image& logo)
     {
         LogoImage = logo;
-        if(painter->IsRotated() && !LogoImage.GetContent()->IsRotated()) {
+        if(compositor->IsRotated() && !LogoImage.GetContent()->IsRotated()) {
             LogoImage.GetContent()->Rotate90();
         }
         return *this;
@@ -1856,10 +1875,10 @@ namespace grvl {
         }
     }
 
-    void Manager::Initialize(uint32_t width, uint32_t height, Painter* painter)
+    void Manager::Initialize(uint32_t width, uint32_t height, std::unique_ptr<Compositor> compositor)
     {
         delete instance;
-        instance = new Manager(width, height, painter);
+        instance = new Manager(width, height, std::move(compositor));
     }
 
     void Manager::Initialize(uint32_t width, uint32_t height, int bpp, bool rotate90)
@@ -1903,9 +1922,19 @@ namespace grvl {
 
     void Manager::ClearBuffers()
     {
-        painter->FillRectangle(0, 0, width, height, COLOR_ARGB8888_TRANSPARENT);
-        painter->SwapBuffers();
-        painter->FillRectangle(0, 0, width, height, COLOR_ARGB8888_TRANSPARENT);
+        SoftwareCompositor* swCompositor = dynamic_cast<SoftwareCompositor*>(compositor.get());
+        if(swCompositor != nullptr) {
+            const size_t fbSize = swCompositor->GetSize().x * swCompositor->GetSize().y
+                * GetFormatStride(swCompositor->GetMainFormat());
+
+            uint8_t* fbPtr = swCompositor->GetFramebufferPointer(0);
+            std::fill(fbPtr, fbPtr + fbSize, 0x00);
+
+            fbPtr = swCompositor->GetFramebufferPointer(1);
+            std::fill(fbPtr, fbPtr + fbSize, 0x00);
+        } else {
+            Log(ERROR, "Clearing buffers of a compositor which is not SoftwareCompositor is not supported.");
+        }
     }
 
     Manager* Manager::instance = nullptr;

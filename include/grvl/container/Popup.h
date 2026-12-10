@@ -17,10 +17,12 @@
 #ifndef GRVL_POPUP_H_
 #define GRVL_POPUP_H_
 
+#include <grvl/Misc.h>
 #include <grvl/Painter.h>
 #include <grvl/component/Label.h>
 #include <grvl/container/Container.h>
 #include <grvl/impl/Element.h>
+#include <grvl/render/RasterizerState.h>
 
 namespace grvl {
     class Manager;
@@ -75,11 +77,13 @@ namespace grvl {
 
         static Popup* BuildFromXML(XmlElement xml);
 
-        void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Redraw(Painter& painter, int32_t x, int32_t y) override;
 
     protected:
         Label* Message { nullptr };
         uint64_t PopupTimestamp { 0 };
+        DelOnCopy<RasterizerState> backgroundState;
     };
 
 } /* namespace grvl */

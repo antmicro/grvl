@@ -76,21 +76,25 @@ namespace grvl {
     void KeyboardKey::SetSecondaryText(const char* text)
     {
         secondaryText = text;
+        InvalidateState();
     }
 
     void KeyboardKey::SetSecondaryTextFont(Font* font)
     {
         secondaryTextFont = font;
+        InvalidateState();
     }
 
     void KeyboardKey::SetSecondaryTextColor(uint32_t color)
     {
         secondaryTextColor = color;
+        InvalidateState();
     }
 
     void KeyboardKey::SetActiveSecondaryTextColor(uint32_t color)
     {
         activeSecondaryTextColor = color;
+        InvalidateState();
     }
 
     const char* KeyboardKey::GetSecondaryText()
@@ -105,6 +109,7 @@ namespace grvl {
         }
 
         currentTextValueIndex = (currentTextValueIndex + 1) % 2;
+        InvalidateState();
     }
 
     void KeyboardKey::DrawText(Painter& painter, int32_t RenderX, int32_t RenderY, int32_t RenderWidth, int32_t RenderHeight)

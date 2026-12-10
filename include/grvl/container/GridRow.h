@@ -17,10 +17,13 @@
 #ifndef GRVL_GRIDROW_H_
 #define GRVL_GRIDROW_H_
 
+#include <grvl/Misc.h>
 #include <grvl/Painter.h>
 #include <grvl/container/Container.h>
+#include <grvl/render/RasterizerState.h>
 
 namespace grvl {
+    class Compositor;
 
     /// Widget representing single row of a grid displayed by GridRow.
     /// The widget can contain buttons only.
@@ -56,7 +59,8 @@ namespace grvl {
 
         void SetSize(int32_t width, int32_t height) override;
 
-        void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Redraw(Painter& painter, int32_t x, int32_t y) override;
 
         static GridRow* BuildFromXML(XmlElement xml);
 
@@ -67,6 +71,7 @@ namespace grvl {
         int32_t ElementWidth { 0 };
         int32_t HorizontalOffset { 0 };
         bool ignoreTouchModificator { false };
+        DelOnCopy<RasterizerState> backgroundState;
 
         void ReorderElements();
     };

@@ -1,4 +1,4 @@
-// Copyright 2014-2025 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -16,6 +16,8 @@
 
 #include <grvl/Manager.h>
 #include <grvl/component/GridCanvas.h>
+#include <grvl/render/Compositor.h>
+#include <grvl/render/RasterizerState.h>
 
 namespace grvl {
 
@@ -35,24 +37,45 @@ namespace grvl {
     void GridCanvas::SetHorizontalGridElementWidth(int32_t width)
     {
         horizontalGridElementWidth = width;
+        InvalidateState();
     }
 
     void GridCanvas::SetHorizontalGridElementHeight(int32_t height)
     {
         horizontalGridElementHeight = height;
+        InvalidateState();
     }
 
-    void GridCanvas::Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY)
+    void GridCanvas::Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
     {
         if(!Visible || Width <= 0 || Height <= 0) {
             return;
         }
 
-        int32_t RenderX = ParentRenderX + X;
-        int32_t RenderY = ParentRenderY + Y;
+        if(rastState == nullptr) {
+            rastState = compositor.CreateState(
+                ParentRenderX + X, ParentRenderY + Y, Width, Height, compositor.GetMainFormat());
+            Redraw(rastState->GetRasterizer(), 0, 0);
+        }
 
-        DrawBackgroundItems(painter, RenderX, RenderY, Width, Height);
-        DrawForegroundItems(painter, RenderX, RenderY, Width, Height);
+        rastState->SetPosition(ParentRenderX + X, ParentRenderY + Y);
+        compositor.Enqueue(*rastState);
+    }
+
+    void GridCanvas::Redraw(Painter& rasterizer, int32_t x, int32_t y)
+    {
+        if(!Visible || Width <= 0 || Height <= 0) {
+            return;
+        }
+
+        DrawBackgroundItems(rasterizer, x, y, Width, Height);
+        DrawForegroundItems(rasterizer, x, y, Width, Height);
+    }
+
+    void GridCanvas::InvalidateState()
+    {
+        Canvas::InvalidateState();
+        rastState = nullptr;
     }
 
     void GridCanvas::DrawBackgroundItems(Painter& painter, int32_t renderX, int32_t renderY, int32_t renderWidth, int32_t renderHeight)

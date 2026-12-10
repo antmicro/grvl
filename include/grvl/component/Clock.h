@@ -74,7 +74,8 @@ namespace grvl {
 
         static Clock* BuildFromXML(XmlElement xml);
 
-        void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Redraw(Painter& rasterizer, int32_t x, int32_t y) override;
 
         void SetTimeFormat(const char* fmt);
 
@@ -93,6 +94,8 @@ namespace grvl {
         std::string format = "%H:%M";
         time_t lastCurrentTime;
         static const int bufferSize = 80;
+
+        void UpdateTime();
     };
 
 } /* namespace grvl */

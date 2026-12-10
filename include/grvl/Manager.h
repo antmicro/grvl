@@ -1,4 +1,4 @@
-// Copyright 2014-2024 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -47,12 +47,14 @@
 #include <grvl/container/ScrollPanel.h>
 #include <grvl/container/VerticalScrollView.h>
 #include <grvl/grvl.h>
+#include <grvl/render/RasterizerState.h>
 
 #include <grvl/impl/Element.h>
 
 #include <chrono>
 #include <map>
 #include <math.h>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <time.h>
@@ -61,6 +63,8 @@
 #include <vector>
 
 namespace grvl {
+    class Compositor;
+    class SoftwareRasterizer;
 
     struct Performance {
 
@@ -88,6 +92,16 @@ namespace grvl {
 
         std::chrono::time_point<PerfClock> prev_frame_end = PerfClock::now();
         std::chrono::time_point<PerfClock> prev_checkpoint = PerfClock::now();
+        std::unique_ptr<RasterizerState> fps_text_state { nullptr };
+        std::unique_ptr<RasterizerState> fps_debug_state { nullptr };
+        std::unique_ptr<RasterizerState> fps_ver_state { nullptr };
+        std::unique_ptr<RasterizerState> fps_app_state { nullptr };
+        std::unique_ptr<RasterizerState> fps_time_state { nullptr };
+        std::unique_ptr<RasterizerState> fps_redraw_state { nullptr };
+        std::unique_ptr<RasterizerState> fps_j_state { nullptr };
+        std::unique_ptr<RasterizerState> fps_d_state { nullptr };
+        std::unique_ptr<RasterizerState> fps_s_state { nullptr };
+        std::unique_ptr<RasterizerState> fps_t_state { nullptr };
     };
 
     using FontLoader = std::function<void(const std::string& name)>;
@@ -98,7 +112,7 @@ namespace grvl {
     /// operations invoked on the library.
     class Manager {
     public:
-        static void Initialize(uint32_t width, uint32_t height, Painter* painter);
+        static void Initialize(uint32_t width, uint32_t height, std::unique_ptr<Compositor> compositor);
 
         [[deprecated]]
         static void Initialize(uint32_t xSize, uint32_t ySize, int bpp, bool rotate90);
@@ -214,6 +228,7 @@ namespace grvl {
         /// It does not change internal state of a library.
         ///
         /// @param color Background color in format acceptable by the provided callback.
+        [[deprecated]]
         Manager& SetBackgroundColor(uint32_t color);
         Manager& SetLogoImage(const Image& logo);
 
@@ -407,11 +422,6 @@ namespace grvl {
         Manager& SetFontCallback(const FontLoader& callback);
 
         void SetRenderCallback(const std::function<void(Painter&)>& callback);
-
-        /// Deprecated. Do not use painter directly, painter can only be used from specific contexts!
-        /// Set a render hook with SetRenderCallback() to gain access to a Painter methods correctly.
-        /// TODO make private
-        std::unique_ptr<Painter> painter;
         Performance perf;
 
         Component* FindElementInTheActiveScreenById(const char* id);
@@ -449,7 +459,7 @@ namespace grvl {
     private:
         InputListener inputListener;
 
-        Manager(uint32_t width, uint32_t height, Painter* rasterizer);
+        Manager(uint32_t width, uint32_t height, std::unique_ptr<Compositor> compositor);
 
         [[deprecated]]
         Manager(uint32_t xSize, uint32_t ySize, Format fmt, bool rotate90 = false, void* framebuffer_1 = nullptr, void* framebuffer_2 = nullptr);
@@ -504,7 +514,7 @@ namespace grvl {
         uint64_t ScrollingDuration;
         Touch TouchEvent;
         Image LogoImage;
-        // Painter painter;
+        std::unique_ptr<Compositor> compositor;
         bool previousTouchState;
         bool touchToPopup;
         bool timeoutedPopupMode;
@@ -520,11 +530,14 @@ namespace grvl {
         float initialTransparency, desiredTransparency, currentTransparency;
         uint64_t fadeBeginTimestamp, fadeEndTimestamp;
         FontLoader font_callback = [](const std::string& font) { /* do nothing */ };
-
         std::string workingDirectory;
         std::string overlayInfo;
 
-        Mutex DrawMutex {};
+        DelOnCopy<RasterizerState> shadowRastState;
+        DelOnCopy<RasterizerState> animateTargetHeaderRastState;
+        DelOnCopy<RasterizerState> bgRastState;
+        DelOnCopy<RasterizerState> debugDotRastState;
+        DelOnCopy<RasterizerState> dotsRastState;
 
         // XML private
         void ParseGuiConfiguration(XmlElement ConfigNode);
@@ -544,6 +557,7 @@ namespace grvl {
         void ApplyTransparency();
 
         void DrawOverlay();
+        void DrawShadowBuffer(uint8_t alpha);
 
         Event::CallbackPointer GetCallbackFromContainer(const std::string& name) const;
     };

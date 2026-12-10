@@ -17,9 +17,11 @@
 #ifndef GRVL_SLIDER_H_
 #define GRVL_SLIDER_H_
 
+#include <grvl/Misc.h>
 #include <grvl/Painter.h>
 #include <grvl/component/Component.h>
 #include <grvl/component/Image.h>
+#include <grvl/render/RasterizerState.h>
 
 #include <string>
 
@@ -156,7 +158,8 @@ namespace grvl {
 
         static Slider* BuildFromXML(XmlElement xml);
 
-        void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Redraw(Painter& rasterizer, int32_t x, int32_t y) override;
 
     protected:
         uint32_t BarColor { COLOR_ARGB8888_LIGHTGRAY };
@@ -190,8 +193,11 @@ namespace grvl {
         float* limiters;
         uint8_t NumberOfLimiters;
 
+        DelOnCopy<RasterizerState> renderingState;
+
         float ValueToPosition(float value) const;
         float PositionToValue(float position) const;
+        void InvalidateState() override;
     };
 
 } /* namespace grvl */

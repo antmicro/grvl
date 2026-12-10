@@ -18,6 +18,7 @@
 #define GRVL_GRID_CANVAS_H_
 
 #include <grvl/component/Canvas.h>
+#include <grvl/render/RasterizerState.h>
 
 namespace grvl {
 
@@ -37,11 +38,15 @@ namespace grvl {
         void SetHorizontalGridElementWidth(int32_t width);
         void SetHorizontalGridElementHeight(int32_t height);
 
-        void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Redraw(Painter& rasterizer, int32_t x, int32_t y) override;
+
+        void InvalidateState() final override;
 
     private:
         int32_t horizontalGridElementWidth { 0 };
         int32_t horizontalGridElementHeight { 0 };
+        DelOnCopy<RasterizerState> rastState;
 
         void DrawBackgroundItems(Painter& painter, int32_t renderX, int32_t renderY, int32_t renderWidth, int32_t renderHeight);
         void DrawForegroundItems(Painter& painter, int32_t renderX, int32_t renderY, int32_t renderWidth, int32_t renderHeight);

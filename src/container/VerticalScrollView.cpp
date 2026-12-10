@@ -1,4 +1,4 @@
-// Copyright 2014-2024 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -17,6 +17,8 @@
 #include <grvl/Manager.h>
 #include <grvl/component/Image.h>
 #include <grvl/container/VerticalScrollView.h>
+#include <grvl/render/Compositor.h>
+#include <grvl/render/RasterizerState.h>
 
 // NOLINTBEGIN
 #define min(x, y) (x < y ? x : y)
@@ -174,13 +176,14 @@ namespace grvl {
         return Elements.size();
     }
 
-    void VerticalScrollView::Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY)
+    void VerticalScrollView::Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
     {
         if(!Visible || Width <= 0 || Height <= 0) {
             return;
         }
 
-        painter.PushDrawingBound(ParentRenderX + X, ParentRenderY + Y, ParentRenderX + X + Width, ParentRenderY + Y + Height);
+        compositor.EnqueueDrawingBound({ ParentRenderX + X, ParentRenderY + Y,
+                                         ParentRenderX + X + Width, ParentRenderY + Y + Height });
 
         static constexpr auto speedMultipler = 30;
         static constexpr auto speedScale = 1000;
@@ -227,12 +230,12 @@ namespace grvl {
 
                     // Request new images - scrolling up
                     if(tempScrollChange < 0) {
-                        Elements[i]->PrepareContent(painter.GetContentManager());
+                        Elements[i]->PrepareContent(nullptr); // TODO: Retrieve a ContentManager.
                     }
 
                     // Cancel request for passed images - scrolling down
                     if(tempScrollChange > 0) {
-                        Elements[i]->CancelPreparingContent(painter.GetContentManager());
+                        Elements[i]->CancelPreparingContent(nullptr); // TODO: Retrieve a ContentManager.
                     }
                 }
 
@@ -244,12 +247,12 @@ namespace grvl {
 
                     // Request new images - scrolling down
                     if(tempScrollChange > 0) {
-                        Elements[i]->PrepareContent(painter.GetContentManager());
+                        Elements[i]->PrepareContent(nullptr); // TODO: Retrieve a ContentManager.
                     }
 
                     // Cancel request for passed images - scrolling up
                     if(tempScrollChange < 0) {
-                        Elements[i]->CancelPreparingContent(painter.GetContentManager());
+                        Elements[i]->CancelPreparingContent(nullptr); // TODO: Retrieve a ContentManager.
                     }
 
                     continue;
@@ -257,65 +260,45 @@ namespace grvl {
 
                 // Visible elements
                 else {
-                    int32_t ButtonHeight = 0;
-
                     // Redraw new elements
                     // top part of element invisible
                     if(Elements[i]->GetY() < tempScroll) {
-                        ButtonHeight = Elements[i]->GetY() - tempScroll;
                         DrawHLine = true;
-                        int realButtonHeight = Elements[i]->GetHeight() + ButtonHeight;
-                        painter.AddBackgroundBlock(
-                            ParentRenderY + Y - tempScroll + Elements[i]->GetY() + Elements[i]->GetHeight() - realButtonHeight,
-                            realButtonHeight, Elements[i]->GetCurrentBackgroundColor());
                     }
 
                     // bottom part of element invisible
                     else if(Elements[i]->GetY() + Elements[i]->GetHeight() > tempScroll + Height) {
-                        ButtonHeight = Elements[i]->GetHeight()
-                            - (Elements[i]->GetY() + Elements[i]->GetHeight() - (tempScroll + Height));
                         DrawHLine = false;
-                        painter.AddBackgroundBlock(
-                            ParentRenderY + Y - tempScroll + Elements[i]->GetY(), ButtonHeight,
-                            Elements[i]->GetCurrentBackgroundColor());
                     }
 
                     // center element - visible
                     else {
-                        ButtonHeight = Elements[i]->GetHeight();
                         DrawHLine = true;
-                        painter.AddBackgroundBlock(
-                            ParentRenderY + Y - tempScroll + Elements[i]->GetY(), Elements[i]->GetHeight(),
-                            Elements[i]->GetCurrentBackgroundColor());
                     }
 
-                    Elements[i]->Draw(painter, ParentRenderX + X, ParentRenderY + Y - tempScroll);
+                    Elements[i]->Draw(compositor, ParentRenderX + X, ParentRenderY + Y - tempScroll);
 
                     if(i == Elements.size() - 1) {
                         DrawHLine = false;
                     }
 
                     if(DrawHLine && SplitLineColor > 0) {
-                        painter.DrawHLine(
-                            ParentRenderX + X, ParentRenderY + Y + Elements[i]->GetY() + Elements[i]->GetHeight() - tempScroll - 1,
-                            Width, SplitLineColor);
+                        DrawSplitLine(compositor, i, ParentRenderX + X,
+                                      ParentRenderY + Y + Elements[i]->GetY() + Elements[i]->GetHeight() - tempScroll - 1);
                     }
                 }
             }
         }
 
         if(overscrollBarEnabled && tempCurrentOverscrollSize > 0 && tempScroll - tempCurrentOverscrollSize == ScrollMax) {
-            painter.FillRectangle(
-                ParentRenderX + X, ParentRenderY + Y + Height - tempCurrentOverscrollSize, Width, tempCurrentOverscrollSize, overscrollBarColor);
-            painter.AddBackgroundBlock(
-                ParentRenderY + Y + Height - tempCurrentOverscrollSize, tempCurrentOverscrollSize, overscrollBarColor);
+            DrawOverscrollBar(compositor, ParentRenderX + X, ParentRenderY + Y + Height - tempCurrentOverscrollSize,
+                              tempCurrentOverscrollSize);
         } else if(overscrollBarEnabled && tempCurrentOverscrollSize < 0 && tempScroll - tempCurrentOverscrollSize == 0) {
-            painter.FillRectangle(ParentRenderX + X, ParentRenderY + Y, Width, -tempCurrentOverscrollSize, overscrollBarColor);
-            painter.AddBackgroundBlock(ParentRenderY + Y, -tempCurrentOverscrollSize, overscrollBarColor);
+            DrawOverscrollBar(compositor, ParentRenderX + X, ParentRenderY + Y, -tempCurrentOverscrollSize);
         }
 
         // Scroll bar
-        if(scrollingEnabled && ScrollMax > 0 && scrollIndicatorColor != 0 && scrollIndicatorImage) {
+        if(scrollingEnabled && ScrollMax > 0 && scrollIndicatorColor != 0 && scrollIndicatorWidth != 0 && scrollIndicatorHeight != 0) {
             uint64_t now = grvl::Callbacks()->get_timestamp();
             if((animation != 0 || touchActive) && (itemsHeight > Height)) {
                 scrollIndicatorOpacity = (0xFF000000 & scrollIndicatorColor) >> 24; // NOLINT
@@ -324,32 +307,17 @@ namespace grvl {
 
             if(scrollIndicatorOpacity > 0) {
                 int scrollIndicatorY = (float)tempScroll / ((float)itemsHeight - (float)Height)
-                    * (Height - scrollIndicatorImage->GetHeight());
+                    * (Height - scrollIndicatorHeight);
                 // bound value to be sure
-                scrollIndicatorY = max(0, min(scrollIndicatorY, Height - (int32_t)scrollIndicatorImage->GetHeight()));
+                scrollIndicatorY = max(0, min(scrollIndicatorY, Height - (int32_t)scrollIndicatorHeight));
                 // fade out
                 uint32_t tempColor = (scrollIndicatorColor & 0x00FFFFFF) | (scrollIndicatorOpacity << 24); // NOLINT
                 static constexpr auto scrollXOffset = 16;
                 int scrollX = ParentRenderX + X + Width - scrollXOffset;
                 int scrollY = ParentRenderY + Y + scrollIndicatorY;
 
-                // Fill allocated space
-                painter.FillMemory(scrollIndicatorImage->GetData(),
-                                   scrollIndicatorImage->GetWidth(),
-                                   scrollIndicatorImage->GetHeight(),
-                                   tempColor);
+                DrawScrollIndicator(compositor, scrollX, scrollY, tempColor);
 
-                // Check image rotation
-                if(painter.IsRotated()) {
-                    if(!scrollIndicatorImage->IsRotated()) {
-                        scrollIndicatorImage->Rotate90();
-                    }
-                }
-
-                // Transfer scroll indicator
-                painter.DrawImage(scrollX, scrollY, scrollIndicatorImage);
-
-                // Draw scroll indicator
                 static constexpr auto scrollDelay = 800;
 
                 if(now > scrollIndicatorTimestamp + scrollDelay) { // TODO: Introduce parameter
@@ -363,18 +331,54 @@ namespace grvl {
             }
         }
 
-        // Request next frame to render
         if(animation != 0 || touchActive || scrollIndicatorOpacity > 0) {
-            painter.RequestNextFrame();
+            compositor.InhibitInactivityThrottling();
         }
 
         // Clear empty space over a list.
         if(ScrollMax == 0 && itemsHeight < Height) {
-            painter.FillRectangle(ParentRenderX + X, ParentRenderY + Y + itemsHeight, Width, Height - itemsHeight, BackgroundColor);
-            painter.AddBackgroundBlock(ParentRenderY + Y + itemsHeight, Height - itemsHeight, BackgroundColor);
+            DrawBackground(compositor, ParentRenderX + X, ParentRenderY + Y + itemsHeight, Height - itemsHeight);
         }
 
-        painter.PopDrawingBound();
+        compositor.EnqueueDrawingBoundPop();
+    }
+
+    void VerticalScrollView::Redraw(Painter& rasterizer, int32_t x, int32_t y)
+    {
+        Log(ERROR, "VerticalScrollView::Redraw is not implemented. You probably wanted to use ::Draw instead.");
+    }
+
+    void VerticalScrollView::DrawSplitLine(Compositor& compositor, size_t index, int32_t x, int32_t y)
+    {
+        if(splitLines.size() <= index) {
+            splitLines.resize(index + 1, nullptr);
+        }
+
+        if(splitLines[index] == nullptr) {
+            splitLines[index] = compositor.CreateState(x, y, Width, 1U, SplitLineColor);
+        } else {
+            splitLines[index]->SetPosition(x, y);
+        }
+
+        compositor.Enqueue(*splitLines[index]);
+    }
+
+    void VerticalScrollView::DrawOverscrollBar(Compositor& compositor, int32_t x, int32_t y, int32_t height)
+    {
+        overscrollBar = compositor.CreateState(x, y, Width, height, overscrollBarColor);
+        compositor.Enqueue(*overscrollBar);
+    }
+
+    void VerticalScrollView::DrawScrollIndicator(Compositor& compositor, int32_t x, int32_t y, uint32_t color)
+    {
+        scrollIndicator = compositor.CreateState(x, y, scrollIndicatorWidth, scrollIndicatorHeight, color);
+        compositor.Enqueue(*scrollIndicator);
+    }
+
+    void VerticalScrollView::DrawBackground(Compositor& compositor, int32_t x, int32_t y, int32_t height)
+    {
+        background = compositor.CreateState(x, y, Width, height, BackgroundColor);
+        compositor.Enqueue(*background);
     }
 
     void VerticalScrollView::PrepareToOpen()

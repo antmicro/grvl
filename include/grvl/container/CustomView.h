@@ -17,6 +17,7 @@
 #ifndef GRVL_CUSTOMVIEW_H_
 #define GRVL_CUSTOMVIEW_H_
 
+#include <grvl/Misc.h>
 #include <grvl/Painter.h>
 #include <grvl/container/AbstractView.h>
 #include <grvl/impl/Element.h>
@@ -52,10 +53,14 @@ namespace grvl {
         virtual void OnPress();
         virtual void OnRelease();
 
-        void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Redraw(Painter& rasterizer, int32_t x, int32_t y) override;
 
         virtual void PrepareToOpen();
         virtual void PrepareToClose();
+
+    private:
+        DelOnCopy<RasterizerState> bgRastState;
     };
 
 } /* namespace grvl */

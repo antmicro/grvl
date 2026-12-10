@@ -19,9 +19,12 @@
 
 #include <grvl/Event.h>
 #include <grvl/JSObjectBuilder.h>
+#include <grvl/Misc.h>
 #include <grvl/Painter.h>
 #include <grvl/component/Button.h>
 #include <optional>
+#include <grvl/component/AbstractButton.h>
+#include <grvl/render/RasterizerState.h>
 
 namespace grvl {
     class Manager;
@@ -100,7 +103,8 @@ namespace grvl {
 
         static SwitchButton* BuildFromXML(XmlElement xml);
 
-        void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Redraw(Painter& rasterizer, int32_t x, int32_t y) override;
 
         void PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder) override;
 

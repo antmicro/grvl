@@ -1,4 +1,4 @@
-// Copyright 2014-2024 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -16,6 +16,7 @@
 
 #include <grvl/Manager.h>
 #include <grvl/component/ListItem.h>
+#include <grvl/render/Compositor.h>
 
 namespace grvl {
 
@@ -24,7 +25,24 @@ namespace grvl {
     static constexpr auto listItemBeginOffsetBig = 40;
     static constexpr auto listItemWidthOffset = 30;
 
-    void ListItem::Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY)
+    void ListItem::Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
+    {
+        if(!Visible || Width <= 0 || Height <= 0) {
+            return;
+        }
+
+        if(rastState == nullptr) {
+            rastState = compositor.CreateState(
+                ParentRenderX + X, ParentRenderY + Y, Width, Height, compositor.GetMainFormat());
+
+            Redraw(rastState->GetRasterizer(), 0, 0);
+        }
+
+        rastState->SetPosition(ParentRenderX + X, ParentRenderY + Y);
+        compositor.Enqueue(*rastState);
+    }
+
+    void ListItem::Redraw(Painter& rasterizer, int32_t x, int32_t y)
     {
         if(!Visible || Width <= 0 || Height <= 0) {
             return;
@@ -57,20 +75,20 @@ namespace grvl {
             roundingImage.SetActiveFrame(State == Off ? 0 : 1);
 
             roundingImage.SetPosition(0, 0);
-            roundingImage.Draw(painter, ParentRenderX + X, ParentRenderY + Y);
+            roundingImage.Redraw(rasterizer, x, y);
 
             roundingImage.SetPosition(Width - roundingImage.GetWidth(), 0);
-            roundingImage.Draw(painter, ParentRenderX + X, ParentRenderY + Y);
+            roundingImage.Redraw(rasterizer, x, y);
 
             roundingImage.SetPosition(0, Height - roundingImage.GetHeight());
-            roundingImage.Draw(painter, ParentRenderX + X, ParentRenderY + Y);
+            roundingImage.Redraw(rasterizer, x, y);
 
             roundingImage.SetPosition(Width - roundingImage.GetWidth(), Height - roundingImage.GetHeight());
-            roundingImage.Draw(painter, ParentRenderX + X, ParentRenderY + Y);
+            roundingImage.Redraw(rasterizer, x, y);
 
-            painter.FillRectangle(ParentRenderX + X, ParentRenderY + Y, Width, Height, BackColor);
+            rasterizer.FillRectangle(x, y, Width, Height, BackColor);
         } else {
-            painter.FillRectangle(ParentRenderX + X, ParentRenderY + Y, Width, Height, BackColor);
+            rasterizer.FillRectangle(x, y, Width, Height, BackColor);
         }
 
         if(ButtonFont == NULL) {
@@ -85,25 +103,29 @@ namespace grvl {
         if(!ButtonImage.IsEmpty()) {
             static constexpr auto listButtonPosX = 10;
             ButtonImage.SetPosition(listButtonPosX, Height / 2 - ButtonImage.GetHeight() / 2); // TODO: move to "add image"
-            ButtonImage.Draw(painter, ParentRenderX + X, ParentRenderY + Y);
+            ButtonImage.Redraw(rasterizer, x, y);
             BeginX += ButtonImage.GetWidth() + listItemBeginOffset;
         }
 
         if(!AdditionalImge.IsEmpty()) {
             static constexpr auto additionalImageOffset = 22;
             AdditionalImge.SetPosition(Width - AdditionalImge.GetWidth() - additionalImageOffset, Height / 2 - AdditionalImge.GetHeight() / 2);
-            AdditionalImge.Draw(painter, ParentRenderX + X, ParentRenderY + Y);
+            AdditionalImge.Redraw(rasterizer, x, y);
         }
 
         if(Description.empty()) {
             if(Type == AlarmField) {
                 BeginX = BeginX + listItemBeginOffset;
             } else {
+                // TODO: BeginX is initialized with "X" (without ParentRenderX), a component should
+                // not care about parent's position or its own local position separately, only about
+                // its absolute position. That's why I will subtract X from BeginX before actually
+                // using it. This is relevant for BeginY too.
                 BeginX = (BeginX / 2) + (Width / 2) - (TextWidth / 2);
             }
             BeginY = BeginY + (Height / 2) + ButtonFont->GetFontHeight() / 2;
-            painter.DisplayBoundedAntialiasedString(
-                ButtonFont, ParentRenderX + BeginX, ParentRenderY + BeginY, ParentRenderX + X, ParentRenderY + Y, Width, Height,
+            rasterizer.DisplayBoundedAntialiasedString(
+                ButtonFont, x + BeginX - X, y + BeginY - Y, x, y, Width, Height,
                 Text.c_str(), ForeColor);
         } else {
             int YOffset = (Type == DoubleImageField) ? ButtonFont->GetFontHeight() / 2 : 0;
@@ -111,36 +133,38 @@ namespace grvl {
             if(Type == AlarmField) {
                 BeginX = BeginX + listItemBeginOffsetBig;
                 BeginY = BeginY + (Height / 2) + ButtonFont->GetFontHeight() / 2;
-                painter.DisplayBoundedAntialiasedString(
-                    ButtonFont, ParentRenderX + BeginX, ParentRenderY + BeginY, ParentRenderX + X, ParentRenderY + Y, Width, Height,
+                rasterizer.DisplayBoundedAntialiasedString(
+                    ButtonFont, x + BeginX - X, y + BeginY - Y, x, y, Width, Height,
                     Text.c_str(), ForeColor);
-                painter.DisplayBoundedAntialiasedString(
-                    DescriptionFont, ParentRenderX + BeginX + ButtonFont->GetWidth(Text.c_str()) + listItemBeginOffset,
-                    ParentRenderY + BeginY - (ButtonFont->GetFontHeight() - DescriptionFont->GetFontHeight()), ParentRenderX + X, ParentRenderY + Y,
+                rasterizer.DisplayBoundedAntialiasedString(
+                    DescriptionFont, x + BeginX - X + ButtonFont->GetWidth(Text.c_str()) + listItemBeginOffset,
+                    y + BeginY - Y - (ButtonFont->GetFontHeight() - DescriptionFont->GetFontHeight()), x, y,
                     Width, Height, Description.c_str(), DescColor);
             } else if(ButtonFont && DescriptionFont) {
                 BeginX = BeginX + listItemBeginOffsetSmall;
                 BeginY = BeginY + Height / 2 + (ButtonFont->GetFontHeight() + DescriptionFont->GetFontHeight() / 2) - YOffset;
-                painter.DisplayBoundedAntialiasedString(
-                    ButtonFont, ParentRenderX + BeginX, ParentRenderY + BeginY, ParentRenderX + X, ParentRenderY + Y, Width, Height,
+                rasterizer.DisplayBoundedAntialiasedString(
+                    ButtonFont, x + BeginX - X, y + BeginY - Y, x, y, Width, Height,
                     Text.c_str(), ForeColor);
-                painter.DisplayBoundedAntialiasedString(
-                    DescriptionFont, ParentRenderX + BeginX, ParentRenderY + BeginY - ButtonFont->GetFontHeight(), ParentRenderX + X, ParentRenderY + Y,
+                rasterizer.DisplayBoundedAntialiasedString(
+                    DescriptionFont, x + BeginX - X, y + BeginY - Y - ButtonFont->GetFontHeight(), x, y,
                     Width, Height, Description.c_str(), DescColor);
             }
         }
 
+        // TODO: All mentions of "X" and "Y" must be removed from here, the component should not
+        // care about its local position.
         if(Type == LeftArrowField) {
-            painter.DisplayBoundedAntialiasedString(
-                ButtonFont, ParentRenderX + listItemBeginOffset, ParentRenderY + BeginY, ParentRenderX + X, ParentRenderY + Y, Width, Height, "<",
+            rasterizer.DisplayBoundedAntialiasedString(
+                ButtonFont, x - X + listItemBeginOffset, y + BeginY - Y, x, y, Width, Height, "<",
                 ForeColor);
         } else if(Type == RightArrowField) {
-            painter.DisplayBoundedAntialiasedString(
-                ButtonFont, ParentRenderX + Width - listItemWidthOffset, ParentRenderY + BeginY, ParentRenderX + X, ParentRenderY + Y, Width, Height,
+            rasterizer.DisplayBoundedAntialiasedString(
+                ButtonFont, x - X + Width - listItemWidthOffset, y + BeginY - Y, x, y, Width, Height,
                 ">", ForeColor);
         } else if(Type == Dots) {
-            painter.DisplayBoundedAntialiasedString(
-                ButtonFont, ParentRenderX + Width + ButtonFont->GetFontHeight(), ParentRenderY + BeginY, ParentRenderX + X, ParentRenderY + Y,
+            rasterizer.DisplayBoundedAntialiasedString(
+                ButtonFont, x - X + Width + ButtonFont->GetFontHeight(), y + BeginY - Y, x, y,
                 Width, Height, "...", ForeColor);
         }
     }
@@ -161,6 +185,7 @@ namespace grvl {
             return;
         }
         Description = std::string(desc);
+        InvalidateState();
     }
 
     void ListItem::SetDescriptionFont(Font* font)
@@ -169,21 +194,25 @@ namespace grvl {
             return;
         }
         DescriptionFont = font;
+        InvalidateState();
     }
 
     void ListItem::SetType(ItemType type)
     {
         Type = type;
+        InvalidateState();
     }
 
     void ListItem::SetDescriptionColor(uint32_t color)
     {
         DescriptionColor = color;
+        InvalidateState();
     }
 
     void ListItem::SetActiveDescriptionColor(uint32_t color)
     {
         ActiveDescriptionColor = color;
+        InvalidateState();
     }
 
     uint32_t ListItem::GetDescriptionColor() const
@@ -238,6 +267,7 @@ namespace grvl {
     void ListItem::SetAdditionalImage(const Image& image)
     {
         AdditionalImge = image;
+        InvalidateState();
     }
 
     Image* ListItem::GetAdditionalImagePointer()
@@ -281,6 +311,7 @@ namespace grvl {
     void ListItem::SetRoundingImage(const Image& image)
     {
         roundingImage = image;
+        InvalidateState();
     }
 
     Image* ListItem::GetRoundingImagePointer()

@@ -1,8 +1,24 @@
+// Copyright 2026 Antmicro <antmicro.com>
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+// SPDX-License-Identifier: Apache-2.0
 
 #include <SDL2/SDL_blendmode.h>
 #include <grvl/Manager.h>
 #include <grvl/platform/KeyMappings.h>
 #include <grvl/platform/LinuxDesktopApp.h>
+#include <grvl/render/SoftwareCompositor.h>
 #include <grvl/render/SoftwareRasterizer.h>
 
 #include <SDL2/SDL.h>
@@ -87,13 +103,10 @@ namespace grvl {
 
         texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, width, height);
 
-        auto rasterizer = new SoftwareRasterizer();
-        rasterizer->SetRotation(sideways);
-        rasterizer->SetDisplaySize(width, height);
-        rasterizer->CreateFramebuffersCollection(Format::XRGB8888, nullptr, nullptr);
-        rasterizer->InitFramebuffersCollection();
+        auto compositor = std::make_unique<SoftwareCompositor>(width, height, Format::ARGB8888);
+        compositor->SetRotation(sideways);
 
-        Manager::Initialize(width, height, rasterizer);
+        Manager::Initialize(width, height, std::move(compositor));
         InstallLinuxDesktopKeyMappings(Manager::GetInstance());
         Manager::GetInstance().SetIdleThrottle(true);
         return true;

@@ -33,6 +33,7 @@
 #include <unordered_map>
 
 namespace grvl {
+    class Compositor;
 
 #define GENERATE_DUK_GETTER(class, property_name, getter_func_name, duk_push_func_name) \
     static duk_ret_t JSGet##property_name##Wrapper(duk_context* ctx)                    \
@@ -206,7 +207,7 @@ namespace grvl {
         void SetOnLongPressEvent(const Event& event);
         void SetOnLongPressRepeatEvent(const Event& event);
 
-        virtual void SetIsFocused(bool value) { isFocused = value; }
+        virtual void SetIsFocused(bool value);
         bool IsFocused() const { return isFocused; }
 
         virtual Touch::TouchResponse ProcessTouch(const Touch& tp, int32_t ParentX, int32_t ParentY, int32_t modificator = 0);
@@ -215,7 +216,8 @@ namespace grvl {
         virtual void CheckPlacement();
         virtual void ClearTouch();
 
-        virtual void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) = 0;
+        virtual void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) { }
+        virtual void Redraw(Painter& painter, int32_t x, int32_t y) { }
 
         void AddMetadata(std::string key, std::string value);
         const char* GetMetadata(const char* key);
@@ -319,6 +321,7 @@ namespace grvl {
         virtual bool ShouldCancelTouchOnMove(int32_t StartX, int32_t StartY, int32_t DeltaX, int32_t DeltaY) const;
         virtual Touch::TouchResponse ProcessMove(int32_t StartX, int32_t StartY, int32_t DeltaX, int32_t DeltaY);
         Touch::TouchResponse OnMoveCase(const Touch& tp, int32_t ParentX, int32_t ParentY);
+        virtual void InvalidateState() { }
 
         virtual void InitFromXML(XmlElement xml);
 

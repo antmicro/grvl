@@ -1,4 +1,4 @@
-// Copyright 2014-2025 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -16,6 +16,7 @@
 
 #include <grvl/Manager.h>
 #include <grvl/container/Division.h>
+#include <grvl/render/Compositor.h>
 
 namespace grvl {
 
@@ -39,8 +40,9 @@ namespace grvl {
         return parent;
     }
 
-    void Division::Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY)
+    void Division::Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
     {
+        // TODO: Handle drawing bounds.
         if(!Visible || Width <= 0 || Height <= 0) {
             return;
         }
@@ -48,47 +50,72 @@ namespace grvl {
         int32_t RenderX = ParentRenderX + X;
         int32_t RenderY = ParentRenderY + Y;
 
-        painter.PushDrawingBound(RenderX, RenderY, RenderX + Width, RenderY + Height);
+        compositor.EnqueueDrawingBound({ RenderX, RenderY, RenderX + Width, RenderY + Height });
 
-        DrawBackgroundItems(painter, RenderX, RenderY);
-        DrawChildrenComponents(painter, RenderX, RenderY);
+        DrawBackgroundItems(compositor, RenderX, RenderY);
+        DrawChildrenComponents(compositor, RenderX, RenderY);
 
-        painter.PopDrawingBound();
+        compositor.EnqueueDrawingBoundPop();
     }
 
-    void Division::DrawBackgroundItems(Painter& painter, int32_t RenderX, int32_t RenderY)
+    void Division::Redraw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY)
     {
-        FillBackground(painter, RenderX, RenderY);
-        DrawBorderIfNecessary(painter, RenderX, RenderY, Width, Height);
-        painter.AddBackgroundBlock(RenderY, Height, BackgroundColor);
+        Log(ERROR,
+            "Division::Redraw is not implemented. You probably wanted to use ::Draw instead.");
     }
 
-    void Division::FillBackground(Painter& painter, int32_t RenderX, int32_t RenderY)
+    void Division::InvalidateState()
     {
-        if((BackgroundColor & 0xFF000000) == 0) {
+        Component::InvalidateState();
+        bgRastState = nullptr;
+    }
+
+    void Division::DrawBackgroundItems(Compositor& compositor, int32_t RenderX, int32_t RenderY)
+    {
+        if(bgRastState != nullptr) {
+            bgRastState->SetPosition(RenderX, RenderY);
+            compositor.Enqueue(*bgRastState);
             return;
         }
 
-        if(BorderArcRadius > 0 && BorderType == BorderTypeBits::BOX) {
-            painter.FillRoundRectangle(RenderX, RenderY, Width, Height, BackgroundColor, BorderArcRadius);
-        } else {
-            painter.FillRectangle(RenderX, RenderY, Width, Height, BackgroundColor);
+        if((BackgroundColor & 0xFF000000u) != 0 && BorderType == BorderTypeBits::NONE) {
+            // No borders and a background color - that means we can base the background rasterizer
+            // state on a single color.
+            bgRastState = compositor.CreateState(RenderX, RenderY, Width, Height, BackgroundColor);
+            compositor.Enqueue(*bgRastState);
+        } else if(BorderType != BorderTypeBits::NONE) {
+            // The background is more complex than just a chunk of color.
+            // TODO: This part is optimizable, we don't really need to save every byte of the center
+            // of the background rectangle.
+            bgRastState = compositor.CreateState(
+                RenderX, RenderY, Width, Height, Format::ARGB8888);
+
+            if((BackgroundColor & 0xFF000000u) != 0 && BorderArcRadius > 0) {
+                bgRastState->GetRasterizer().FillRoundRectangle(
+                    0, 0, Width, Height, BackgroundColor, BorderArcRadius);
+            } else if((BackgroundColor & 0xFF000000u) != 0) {
+                bgRastState->GetRasterizer().FillRectangle(
+                    0, 0, Width, Height, BackgroundColor);
+            }
+
+            DrawBorderIfNecessary(bgRastState->GetRasterizer(), 0, 0, Width, Height);
+            compositor.Enqueue(*bgRastState);
         }
     }
 
-    void Division::DrawChildrenComponents(Painter& painter, int32_t RenderX, int32_t RenderY)
+    void Division::DrawChildrenComponents(Compositor& compositor, int32_t RenderX, int32_t RenderY)
     {
         for(std::size_t i = 0; i < Elements.size(); ++i) {
-            DrawChildComponent(Elements[i], painter, RenderX, RenderY);
+            DrawChildComponent(Elements[i], compositor, RenderX, RenderY);
         }
     }
 
-    void Division::DrawChildComponent(Component* component, Painter& painter, int32_t RenderX, int32_t RenderY)
+    void Division::DrawChildComponent(Component* component, Compositor& compositor, int32_t RenderX, int32_t RenderY)
     {
         if(RenderY + component->GetY() + component->GetHeight() < RenderY) {
             return;
         }
-        component->Draw(painter, RenderX, RenderY);
+        component->Draw(compositor, RenderX, RenderY);
     }
 
 } /* namespace grvl */

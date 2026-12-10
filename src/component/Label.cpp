@@ -1,4 +1,4 @@
-// Copyright 2014-2024 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -19,6 +19,8 @@
 #include <grvl/Manager.h>
 #include <grvl/component/Component.h>
 #include <grvl/component/Label.h>
+#include <grvl/render/Compositor.h>
+#include <grvl/render/RasterizerState.h> // IWYU pragma: keep
 
 #include <algorithm>
 #include <string_view>
@@ -29,6 +31,7 @@ namespace grvl {
     void Label::SetTextColor(uint32_t color)
     {
         TextColor = color;
+        InvalidateState();
     }
 
     Component* Label::Clone() const
@@ -39,11 +42,13 @@ namespace grvl {
     void Label::SetText(const char* text)
     {
         Text = std::string(text);
+        InvalidateState();
     }
 
     void Label::SetHorizontalAlignment(HorizontalAlignment alignment)
     {
         TextHorizontalAlignment = alignment;
+        InvalidateState();
     }
 
     void Label::SetWrapping(bool wrapping)
@@ -72,7 +77,20 @@ namespace grvl {
         return result;
     }
 
-    void Label::Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY)
+    void Label::Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
+    {
+        if(rastState == nullptr) {
+            rastState = compositor.CreateState(
+                ParentRenderX + X, ParentRenderY + Y, Width, Height, Format::ARGB8888);
+
+            Redraw(rastState->GetRasterizer(), 0, 0);
+        }
+
+        rastState->SetPosition(ParentRenderX + X, ParentRenderY + Y);
+        compositor.Enqueue(*rastState);
+    }
+
+    void Label::Redraw(Painter& painter, int32_t x, int32_t y)
     {
         static constexpr auto alpha = 0xff000000;
 
@@ -80,13 +98,10 @@ namespace grvl {
             return;
         }
 
-        int32_t RenderX = ParentRenderX + X;
-        int32_t RenderY = ParentRenderY + Y;
-
-        painter.PushDrawingBound(RenderX, RenderY, RenderX + Width, RenderY + Height);
+        painter.PushDrawingBound(x, y, x + Width, y + Height);
 
         if(BackgroundColor & alpha) {
-            painter.FillRectangle(RenderX, RenderY, Width, Height, BackgroundColor);
+            painter.FillRectangle(x, y, Width, Height, BackgroundColor);
         }
 
         if(TextFont) {
@@ -115,14 +130,20 @@ namespace grvl {
                 }
 
                 painter.DisplayAntialiasedString(
-                    TextFont, RenderX + beginX, RenderY + beginY, line.c_str(), TextColor);
+                    TextFont, x + beginX, y + beginY, line.c_str(), TextColor);
                 beginY += lineSpacing;
             }
         }
 
-        DrawBorderIfNecessary(painter, ParentRenderX + X, ParentRenderY + Y, Width, Height);
+        DrawBorderIfNecessary(painter, x, y, Width, Height);
 
         painter.PopDrawingBound();
+    }
+
+    void Label::InvalidateState()
+    {
+        Component::InvalidateState();
+        rastState = nullptr;
     }
 
     void Label::SetTextFont(Font* font)

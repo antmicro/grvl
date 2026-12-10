@@ -1,4 +1,4 @@
-// Copyright 2014-2024 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -17,6 +17,8 @@
 #include <grvl/Manager.h>
 #include <grvl/component/ProgressBar.h>
 #include <grvl/grvl.h>
+#include <grvl/render/Compositor.h>
+#include <grvl/render/RasterizerState.h>
 
 namespace grvl {
 
@@ -30,6 +32,7 @@ namespace grvl {
             value = progressMax;
         }
         ProgressValue = value;
+        InvalidateState();
     }
 
     int32_t ProgressBar::GetProgressValue() const
@@ -47,29 +50,51 @@ namespace grvl {
         return result;
     }
 
-    void ProgressBar::Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY)
+    void ProgressBar::Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
+    {
+        if(!Visible || Width <= 0 || Height <= 0) {
+            return;
+        }
+
+        if(rastState == nullptr) {
+            rastState = compositor.CreateState(ParentRenderX + X, ParentRenderY + Y, Width, Height,
+                                               compositor.GetMainFormat());
+            Redraw(rastState->GetRasterizer(), 0, 0);
+        }
+
+        rastState->SetPosition(ParentRenderX + X, ParentRenderY + Y);
+        compositor.Enqueue(*rastState);
+    }
+
+    void ProgressBar::Redraw(Painter& rasterizer, int32_t x, int32_t y)
     {
         if(!Visible || Width <= 0 || Height <= 0) {
             return;
         }
 
         if(BorderArcRadius > 0 && BorderType == BorderTypeBits::BOX) {
-            painter.FillRoundRectangle(ParentRenderX + X, ParentRenderY + Y, Width, Height, BackgroundColor, BorderArcRadius);
+            rasterizer.FillRoundRectangle(x, y, Width, Height, BackgroundColor, BorderArcRadius);
         } else {
-            painter.FillRectangle(ParentRenderX + X, ParentRenderY + Y, Width, Height, BackgroundColor);
+            rasterizer.FillRectangle(x, y, Width, Height, BackgroundColor);
         }
-        DrawBorderIfNecessary(painter, X + ParentRenderX, Y + ParentRenderY, Width, Height);
+        DrawBorderIfNecessary(rasterizer, x, y, Width, Height);
 
         int barWidth = (Width) * ((ProgressValue) / 100.0f);
         if(barWidth > 0) {
-            painter.FillRectangle(ParentRenderX + X, ParentRenderY + Y, barWidth, Height, ForegroundColor);
+            rasterizer.FillRectangle(x, y, barWidth, Height, ForegroundColor);
         }
     }
 
     void ProgressBar::PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder)
     {
         Component::PopulateJavaScriptObject(jsObjectBuilder);
-        jsObjectBuilder.AddProperty("progressValue", ProgressBar::JSGetProgressValueWrapper, ProgressBar::JSSetProgressValueWrapper);
+        jsObjectBuilder.AddProperty("progressValue", ProgressBar::JSGetProgressValueWrapper,
+                                    ProgressBar::JSSetProgressValueWrapper);
+    }
+
+    void ProgressBar::InvalidateState()
+    {
+        rastState = nullptr;
     }
 
 } /* namespace grvl */

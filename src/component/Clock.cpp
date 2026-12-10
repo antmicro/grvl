@@ -1,4 +1,4 @@
-// Copyright 2014-2024 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -61,23 +61,16 @@ namespace grvl {
         return result;
     }
 
-    void Clock::Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY)
+    void Clock::Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
     {
-        if(!Visible || Width <= 0 || Height <= 0) {
-            return;
-        }
+        UpdateTime();
+        Label::Draw(compositor, ParentRenderX, ParentRenderY);
+    }
 
-        if(isRunning) {
-            time_t current_time;
-            current_time = time(NULL);
-            if(lastCurrentTime != current_time) {
-                char buf[bufferSize];
-                strftime(buf, bufferSize, format.c_str(), localtime(&current_time));
-                SetText(buf);
-                lastCurrentTime = current_time;
-            }
-        }
-        Label::Draw(painter, ParentRenderX, ParentRenderY);
+    void Clock::Redraw(Painter& rasterizer, int32_t x, int32_t y)
+    {
+        UpdateTime();
+        Label::Redraw(rasterizer, x, y);
     }
 
     void Clock::SetTimeFormat(const char* fmt)
@@ -95,6 +88,20 @@ namespace grvl {
         jsObjectBuilder.AddProperty("isRunning", Clock::JSGetIsRunningWrapper);
         jsObjectBuilder.AttachMemberFunction("Start", Clock::JSStartWrapper);
         jsObjectBuilder.AttachMemberFunction("Stop", Clock::JSStopWrapper);
+    }
+
+    void Clock::UpdateTime()
+    {
+        if(isRunning) {
+            time_t current_time;
+            current_time = time(NULL);
+            if(lastCurrentTime != current_time) {
+                char buf[bufferSize];
+                strftime(buf, bufferSize, format.c_str(), localtime(&current_time));
+                SetText(buf);
+                lastCurrentTime = current_time;
+            }
+        }
     }
 
 } /* namespace grvl */

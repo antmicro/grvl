@@ -43,12 +43,16 @@ namespace grvl {
         void DrawGradientVLine(int16_t x1, int16_t y1, int16_t y2, uint32_t startingColor, uint32_t endingColor, float startingValue) const override;
         void DrawHLine(int32_t x, int32_t y, int32_t length, uint32_t color) const override;
         void FillRectangle(int32_t x, int32_t y, int32_t width, int32_t height, uint32_t color) const override;
-        void ShadowBuffer(uint8_t alpha) override;
 
         void SwapBuffers() override;
         std::string GetDebugString() const override;
 
+        void AssignBuffer(uint8_t* buffer, Format pixel_format);
+
     private:
+        uint8_t* buffer;
+        Format pixel_format = Format::ARGB8888;
+
         void DrawAntialiasedLine(int16_t x1, int16_t y1, int16_t x2, int16_t y2, uint32_t color) const;
 
         void DrawAntialiasedPixel(float x, float y, uint32_t color) const;
@@ -83,8 +87,7 @@ namespace grvl {
         void BlendPixel(uint32_t Xpos, uint32_t Ypos, uint32_t RGB_Code) const;
         uint32_t ReadPixel(uint32_t Xpos, uint32_t Ypos) const;
 
-        uintptr_t GetFrontBuffer() const;
-        uintptr_t GetBackBuffer() const;
+        [[nodiscard]] uintptr_t GetBuffer() const;
 
         void DmaOperation(uintptr_t inputMem, uintptr_t backgroundMem, uintptr_t outputMem, uint32_t PixelsPerLine,
                           uint32_t NumberOfLines, uint32_t inOffset, uint32_t backgroundOffset, uint32_t outOffset,
@@ -112,10 +115,6 @@ namespace grvl {
         uint32_t GetBytesPerPixel() const;
 
         void DrawSpan(int x1, int x2, uint32_t color, int y) const;
-
-        Format pixel_format = Format::ARGB8888;
-        bool swapper = true;
-        uintptr_t framebuffers[2];
     };
 
 }

@@ -17,10 +17,13 @@
 #ifndef GRVL_PANEL_H_
 #define GRVL_PANEL_H_
 
+#include <grvl/Misc.h>
 #include <grvl/container/Container.h>
+#include <grvl/render/RasterizerState.h>
 
 namespace grvl {
     class Manager;
+    class Compositor;
 
     /// Represents panel widget.
     ///
@@ -63,7 +66,16 @@ namespace grvl {
 
         static Panel* BuildFromXML(XmlElement xml);
 
-        void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Redraw(Painter& painter, int32_t x, int32_t y) override;
+
+    protected:
+        void InvalidateState() override;
+
+    private:
+        DelOnCopy<RasterizerState> bgRastState;
+
+        void DrawBackground(Compositor& compositor, int32_t x, int32_t y);
     };
 
 } /* namespace grvl */

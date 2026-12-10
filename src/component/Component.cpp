@@ -1,4 +1,4 @@
-// Copyright 2014-2024 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -189,6 +189,7 @@ namespace grvl {
         if(X != x || Y != y) {
             X = x;
             Y = y;
+            InvalidateState();
         }
     }
     void Component::SetX(int32_t x)
@@ -204,11 +205,13 @@ namespace grvl {
     void Component::SetWidth(int32_t width)
     {
         Width = width;
+        InvalidateState();
     }
 
     void Component::SetHeight(int32_t height)
     {
         Height = height;
+        InvalidateState();
     }
 
     uint32_t Component::GetBackgroundColor() const
@@ -224,21 +227,25 @@ namespace grvl {
     void Component::SetForegroundColor(uint32_t color)
     {
         ForegroundColor = color;
+        InvalidateState();
     }
 
     void Component::SetBackgroundColor(uint32_t color)
     {
         BackgroundColor = color;
+        InvalidateState();
     }
 
     void Component::SetActiveBackgroundColor(uint32_t color)
     {
         ActiveBackgroundColor = color;
+        InvalidateState();
     }
 
     void Component::SetActiveForegroundColor(uint32_t color)
     {
         ActiveForegroundColor = color;
+        InvalidateState();
     }
 
     uint32_t Component::GetActiveBackgroundColor() const
@@ -254,26 +261,31 @@ namespace grvl {
     void Component::SetBorderColor(uint32_t color)
     {
         BorderColor = color;
+        InvalidateState();
     }
 
     void Component::SetActiveBorderColor(uint32_t color)
     {
         ActiveBorderColor = color;
+        InvalidateState();
     }
 
     void Component::SetBorderType(BorderTypeBits type)
     {
         BorderType = type;
+        InvalidateState();
     }
 
     void Component::SetBorderArcRadius(uint32_t radius)
     {
         BorderArcRadius = radius;
+        InvalidateState();
     }
 
     void Component::SetVisible(bool state)
     {
         Visible = state;
+        InvalidateState();
     }
     bool Component::IsVisible() const
     {
@@ -340,6 +352,7 @@ namespace grvl {
         if(Width != width || Height != height) {
             Width = width;
             Height = height;
+            InvalidateState();
         }
     }
 
@@ -450,6 +463,7 @@ namespace grvl {
     void Component::SetState(ComponentState state)
     {
         State = state;
+        InvalidateState();
     }
 
     Component::ComponentState Component::GetState()
@@ -462,6 +476,7 @@ namespace grvl {
         State = On;
         TouchActivatedTimestamp = grvl::Callbacks()->get_timestamp();
         Manager::GetInstance().GetEventsQueueInstance().push(&onPress);
+        InvalidateState();
     }
 
     void Component::OnRelease()
@@ -470,6 +485,7 @@ namespace grvl {
         TouchActivatedTimestamp = 0;
         longTouchActive = false;
         Manager::GetInstance().GetEventsQueueInstance().push(&onRelease);
+        InvalidateState();
     }
 
     void Component::OnClick()
@@ -505,6 +521,12 @@ namespace grvl {
     {
         onLongPressRepeat = event;
         onLongPressRepeat.SetSenderPointer(this);
+    }
+
+    void Component::SetIsFocused(bool value)
+    {
+        isFocused = value;
+        InvalidateState();
     }
 
     void Component::ClearTouch()

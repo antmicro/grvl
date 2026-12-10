@@ -1,4 +1,4 @@
-// Copyright 2014-2024 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -16,6 +16,8 @@
 
 #include <grvl/Manager.h>
 #include <grvl/container/Popup.h>
+#include <grvl/render/Compositor.h>
+#include <grvl/render/RasterizerState.h>
 
 namespace grvl {
 
@@ -74,7 +76,7 @@ namespace grvl {
         return parent;
     }
 
-    void Popup::Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY)
+    void Popup::Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
     {
         if(!Visible || Width <= 0 || Height <= 0) {
             return;
@@ -83,23 +85,32 @@ namespace grvl {
         int32_t renderX = ParentRenderX + X;
         int32_t renderY = ParentRenderY + Y;
 
-        painter.PushDrawingBound(renderX, renderY, renderX + Width, renderY + Height);
+        compositor.EnqueueDrawingBound({ renderX, renderY, renderX + Width, renderY + Height });
 
         if(BackgroundImage) {
-            BackgroundImage->Draw(painter, renderX, renderY);
-        } else {
-            painter.FillRectangle(renderX, renderY, Width, Height, BackgroundColor);
+            BackgroundImage->Draw(compositor, renderX, renderY);
+        } else if((BackgroundColor & 0xFF000000U) != 0) {
+            if(backgroundState == nullptr) {
+                backgroundState = compositor.CreateState(renderX, renderY, Width, Height, BackgroundColor);
+            }
+            backgroundState->SetPosition(renderX, renderY);
+            compositor.Enqueue(*backgroundState);
         }
 
         for(uint32_t i = 0; i < Elements.size(); i++) {
-            Elements[i]->Draw(painter, renderX, renderY);
+            Elements[i]->Draw(compositor, renderX, renderY);
         }
 
         if(Message) {
-            Message->Draw(painter, renderX, renderY);
+            Message->Draw(compositor, renderX, renderY);
         }
 
-        painter.PopDrawingBound();
+        compositor.EnqueueDrawingBoundPop();
+    }
+
+    void Popup::Redraw(Painter& painter, int32_t x, int32_t y)
+    {
+        Log(ERROR, "Popup::Redraw is not implemented. You probably wanted to use ::Draw instead.");
     }
 
     void Popup::SetMessagePointer(Label* message)

@@ -20,8 +20,10 @@
 #include <grvl/ContentManager.h>
 #include <grvl/ImageContent.h>
 #include <grvl/JSObjectBuilder.h>
+#include <grvl/Misc.h>
 #include <grvl/Painter.h>
 #include <grvl/component/Component.h>
+#include <grvl/render/RasterizerState.h>
 
 #include <chrono>
 
@@ -125,11 +127,13 @@ namespace grvl {
 
         static Image* BuildFromXML(XmlElement xml);
 
-        void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Redraw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
 
     private:
         uint32_t ActiveFrame;
         std::shared_ptr<ImageDelegate> Delegate;
+        DelOnCopy<RasterizerState> rastState;
 
         bool AnimationEnabled;
         bool AnimationLoop;

@@ -1,11 +1,29 @@
+// Copyright 2026 Antmicro <antmicro.com>
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+// SPDX-License-Identifier: Apache-2.0
+
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
 #include <grvl/component/Slider.h>
 #include <grvl/grvl.h>
+#include <grvl/render/SoftwareCompositor.h>
 #include <grvl/render/SoftwareRasterizer.h>
 
-#include <array>
+#include <cstdint>
+#include <memory>
 
 namespace {
     struct SliderEnvironment {
@@ -32,13 +50,10 @@ TEST_CASE("Horizontal slider keeps its track width", "[component][slider]")
     constexpr uint32_t inactive = 0xFFFFFFFF;
     constexpr uint32_t active = 0xFFA903FC;
     constexpr uint32_t handle = 0xFFFCBA03;
-    std::array<uint32_t, displayWidth * displayHeight> pixels;
 
-    auto painter = new grvl::SoftwareRasterizer();
-    painter->SetRotation(false);
-    painter->SetDisplaySize(displayWidth, displayHeight);
-    painter->CreateFramebuffersCollection(grvl::Format::ARGB8888, pixels.data(), pixels.data());
-    painter->InitFramebuffersCollection();
+    std::unique_ptr<grvl::SoftwareCompositor> compositor = std::make_unique<grvl::SoftwareCompositor>(
+        displayWidth, displayHeight, grvl::Format::ARGB8888);
+    uint32_t* pixels = reinterpret_cast<uint32_t*>(compositor->GetFramebufferPointer(1));
 
     grvl::Slider slider {};
     slider.SetPosition(3, 4);
@@ -55,8 +70,15 @@ TEST_CASE("Horizontal slider keeps its track width", "[component][slider]")
     constexpr int x = 3 + 2;
     constexpr int y = 4 + 3;
     for(int frame = 0; frame < 2; ++frame) {
-        pixels.fill(background);
-        slider.Draw(*painter, 2, 3);
+        uint32_t* pixels = reinterpret_cast<uint32_t*>(compositor->GetFramebufferPointer(0));
+        std::fill(pixels, pixels + displayWidth * displayHeight, background);
+
+        slider.Draw(*compositor, 2, 3);
+        compositor->WaitForQueue();
+        compositor->FinishFrame();
+
+        pixels = reinterpret_cast<uint32_t*>(compositor->GetFramebufferPointer(1));
+
         for(int row = 0; row < displayHeight; ++row) {
             for(int column = 0; column < displayWidth; ++column) {
                 INFO("width=" << width << ", value=" << value << ", frame=" << frame

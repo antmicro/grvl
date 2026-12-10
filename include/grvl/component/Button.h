@@ -21,6 +21,7 @@
 #include <grvl/Font.h>
 #include <grvl/Painter.h>
 #include <grvl/component/AbstractButton.h>
+#include <grvl/render/RasterizerState.h>
 
 namespace grvl {
     class Manager;
@@ -45,6 +46,24 @@ namespace grvl {
         int32_t icoX { 0 };
         int32_t icoY { 0 };
         bool hasIco { false };
+
+        bool operator==(const ButtonContentLayout& other) const
+        {
+            return imageX == other.imageX
+                && imageY == other.imageY
+                && hasImage == other.hasImage
+                && textX == other.textX
+                && textY == other.textY
+                && hasText == other.hasText
+                && icoX == other.icoX
+                && icoY == other.icoY
+                && hasIco == other.hasIco;
+        }
+
+        bool operator!=(const ButtonContentLayout& other) const
+        {
+            return !(*this == other);
+        }
     };
 
     /// Represents rectangle button.
@@ -150,7 +169,8 @@ namespace grvl {
         virtual void InitFromXML(XmlElement xml) override;
         static Button* BuildFromXML(XmlElement xml);
 
-        void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Redraw(Painter& rasterizer, int32_t x, int32_t y) override;
 
         void PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder) override;
 

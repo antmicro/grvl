@@ -1,4 +1,4 @@
-// Copyright 2014-2024 Antmicro <antmicro.com>
+// Copyright 2014-2026 Antmicro <antmicro.com>
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -50,6 +50,8 @@ namespace grvl {
         Font* GetButtonFont();
         Image* GetImagePointer();
 
+        void InvalidateState() override;
+
         void PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder) override;
 
         GENERATE_DUK_STRING_GETTER(AbstractButton, Text, GetText)
@@ -59,6 +61,7 @@ namespace grvl {
         std::string Text {};
         Image ButtonImage {};
         Font* ButtonFont { nullptr };
+        DelOnCopy<RasterizerState> rastState;
 
         virtual void InitFromXML(XmlElement xml) override;
     };

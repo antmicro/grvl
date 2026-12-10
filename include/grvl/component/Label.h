@@ -19,8 +19,10 @@
 
 #include <grvl/Alignment.h>
 #include <grvl/Font.h>
+#include <grvl/Misc.h>
 #include <grvl/Painter.h>
 #include <grvl/component/Component.h>
+#include <grvl/render/RasterizerState.h>
 
 #include <duktape.h>
 
@@ -99,7 +101,9 @@ namespace grvl {
 
         static Label* BuildFromXML(XmlElement xml);
 
-        void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
+        void Redraw(Painter& rasterizer, int32_t x, int32_t y) override;
+        void InvalidateState() override;
 
         void PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder) override;
 
@@ -114,6 +118,7 @@ namespace grvl {
         GENERATE_DUK_BOOLEAN_SETTER(Label, Wrapping, SetWrapping)
 
     private:
+        DelOnCopy<RasterizerState> rastState;
         std::vector<std::string> SplitIntoLines(std::string_view text) const;
     };
 
