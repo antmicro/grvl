@@ -1,9 +1,15 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <grvl/Font.h>
+#include <grvl/ImageContent.h>
 #include <grvl/JSEngine.h>
 #include <grvl/Manager.h>
 #include <grvl/grvl.h>
+#include <grvl/render/SoftwareRasterizer.h>
+
+#include <array>
+#include <memory>
 
 using namespace grvl;
 
@@ -99,5 +105,171 @@ TEST_CASE("Checkbox Component", "[component]")
     manager.MainLoopIteration();
     REQUIRE(box->GetSwitchState() == true);
 
+    grvl::grvl::Destroy();
+}
+
+TEST_CASE("SwitchButton toggle mode clicks, cancels and copies state", "[component][switch]")
+{
+    gui_callbacks_t callbacks {};
+    grvl::grvl::Init(&callbacks);
+    Manager::Initialize(100, 50, 4, false);
+    Manager& manager = Manager::GetInstance();
+
+    REQUIRE(manager.BuildFromXMLString(R"XML(
+        <doc>
+            <stylesheet></stylesheet>
+            <customView id="home">
+                <SwitchButton id="toggle" x="0" y="0" width="60" height="30"
+                    showStateIndicator="false" state="false"
+                    alignment="Right" contentLayout="Inline" padding="5"
+                    switchOnBackgroundColor="#FF123456"
+                    onSwitchON="ButtonCallback(1)" onSwitchOFF="ButtonCallback(2)" />
+                <SwitchButton id="legacy" x="70" y="0" width="30" height="30" />
+            </customView>
+        </doc>
+    )XML") != -1);
+
+    manager.InitializationFinished();
+    manager.SetActiveScreen("home", 0);
+    JSEngine::AddGlobalFunction("ButtonCallback", SimpleJavascriptCallback, 2);
+
+    auto* toggle = dynamic_cast<SwitchButton*>(manager.FindElementInTheActiveScreenById("toggle"));
+    auto* legacy = dynamic_cast<SwitchButton*>(manager.FindElementInTheActiveScreenById("legacy"));
+    REQUIRE(toggle != nullptr);
+    REQUIRE(legacy != nullptr);
+    REQUIRE(legacy->GetShowStateIndicator());
+    REQUIRE_FALSE(toggle->GetShowStateIndicator());
+    REQUIRE(toggle->GetContentAlignment() == HorizontalAlignment::Right);
+    REQUIRE(toggle->GetContentLayoutMode() == ButtonContentLayoutMode::Inline);
+    REQUIRE(toggle->GetHorizontalPadding() == 5);
+    REQUIRE_FALSE(toggle->GetSwitchState());
+
+    for(int expected : { 1, 2 }) {
+        last_callback = 0;
+        manager.ProcessTouchPoint(true, 10, 15);
+        manager.MainLoopIteration();
+        REQUIRE(last_callback == 0);
+        REQUIRE(toggle->GetSwitchState() == (expected == 2));
+
+        manager.ProcessTouchPoint(false, 10, 15);
+        manager.MainLoopIteration();
+        REQUIRE(last_callback == expected);
+        REQUIRE(toggle->GetSwitchState() == (expected == 1));
+    }
+
+    // Dragging inside the button must not behave like the legacy slide switch.
+    last_callback = 0;
+    manager.ProcessTouchPoint(true, 5, 15);
+    manager.MainLoopIteration();
+    manager.ProcessTouchPoint(true, 55, 15);
+    manager.MainLoopIteration();
+    REQUIRE_FALSE(toggle->GetSwitchState());
+    manager.ProcessTouchPoint(true, 90, 45);
+    manager.MainLoopIteration();
+    manager.ProcessTouchPoint(false, 90, 45);
+    manager.MainLoopIteration();
+    REQUIRE_FALSE(toggle->GetSwitchState());
+    REQUIRE(last_callback == 0);
+
+    toggle->SetSwitchState(true);
+    std::unique_ptr<Component> clone(toggle->Clone());
+    auto* copy = static_cast<SwitchButton*>(clone.get());
+    REQUIRE(copy->GetSwitchState());
+    REQUIRE_FALSE(copy->GetShowStateIndicator());
+    REQUIRE(copy->GetSwitchOnBackgroundColor() == 0xFF123456);
+    REQUIRE(copy->GetContentAlignment() == HorizontalAlignment::Right);
+
+    clone.reset();
+    grvl::grvl::Destroy();
+}
+
+TEST_CASE("SwitchButton toggle mode shares the Button renderer", "[component][switch]")
+{
+    gui_callbacks_t callbacks {};
+    grvl::grvl::Init(&callbacks);
+    Manager::Initialize(120, 40, 4, false);
+    Manager& manager = Manager::GetInstance();
+    manager.AddFontToFontContainer("normal", new GrvlBakedFont(GRVL_TEST_FONT));
+
+    auto* icon = new ImageContent(6, 6, 1, Format::ARGB8888);
+    for(int y = 0; y < 6; ++y) {
+        for(int x = 0; x < 6; ++x) {
+            icon->WritePixel(x, y, 0, 0xFFFF00FF);
+        }
+    }
+    manager.AddImageContentToContainer("toggle_icon", icon);
+
+    REQUIRE(manager.BuildFromXMLString(R"XML(
+        <doc>
+            <stylesheet></stylesheet>
+            <customView id="home">
+                <Button id="button" x="0" y="0" width="60" height="40"
+                    image="toggle_icon" text="abc" font="normal" textColor="#FFFFFFFF"
+                    backgroundColor="#FF303030" activeBackgroundColor="#FF505050"
+                    contentLayout="Inline" padding="4" imageTextGap="3" />
+                <SwitchButton id="toggle" x="60" y="0" width="60" height="40"
+                    showStateIndicator="false"
+                    image="toggle_icon" text="abc" font="normal" textColor="#FFFFFFFF"
+                    backgroundColor="#FF303030" activeBackgroundColor="#FF505050"
+                    switchOnBackgroundColor="#FF123456" switchOnTextColor="#FF00FF00"
+                    contentLayout="Inline" padding="4" imageTextGap="3" />
+            </customView>
+        </doc>
+    )XML") != -1);
+    manager.InitializationFinished();
+    manager.SetActiveScreen("home", 0);
+
+    auto* button = dynamic_cast<Button*>(manager.FindElementInTheActiveScreenById("button"));
+    auto* toggle = dynamic_cast<SwitchButton*>(manager.FindElementInTheActiveScreenById("toggle"));
+    REQUIRE(button != nullptr);
+    REQUIRE(toggle != nullptr);
+    REQUIRE_FALSE(button->GetImagePointer()->IsEmpty());
+    REQUIRE_FALSE(toggle->GetImagePointer()->IsEmpty());
+    REQUIRE(button->GetButtonFont() != nullptr);
+    REQUIRE(toggle->GetButtonFont() != nullptr);
+
+    constexpr int width = 120;
+    constexpr int height = 40;
+    std::array<uint32_t, width * height> pixels {};
+    {
+        SoftwareRasterizer painter;
+        painter.SetRotation(false);
+        painter.SetDisplaySize(width, height);
+        painter.CreateFramebuffersCollection(Format::ARGB8888, pixels.data(), pixels.data());
+        painter.InitFramebuffersCollection();
+
+        for(auto alignment : { HorizontalAlignment::Left, HorizontalAlignment::Center, HorizontalAlignment::Right }) {
+            button->SetContentAlignment(alignment);
+            toggle->SetContentAlignment(alignment);
+
+            for(bool state : { false, true }) {
+                toggle->SetSwitchState(state);
+                const uint32_t background = state ? 0xFF123456 : 0xFF303030;
+                button->SetBackgroundColor(background);
+                button->SetTextColor(state ? 0xFF00FF00 : 0xFFFFFFFF);
+
+                pixels.fill(0);
+                button->Draw(painter, 0, 0);
+                toggle->Draw(painter, 0, 0);
+
+                int imagePixels = 0;
+                int textPixels = 0;
+                for(int y = 0; y < height; ++y) {
+                    for(int x = 0; x < width / 2; ++x) {
+                        const auto pixel = pixels[y * width + x];
+                        REQUIRE(pixel == pixels[y * width + x + width / 2]);
+                        if(pixel == 0xFFFF00FF) {
+                            ++imagePixels;
+                        } else if(pixel != background) {
+                            ++textPixels;
+                        }
+                    }
+                }
+                REQUIRE(imagePixels == 36);
+                REQUIRE(textPixels > 0);
+                REQUIRE(pixels[0] == background);
+            }
+        }
+    }
     grvl::grvl::Destroy();
 }
