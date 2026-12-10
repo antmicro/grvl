@@ -18,6 +18,7 @@ add_executable(tests
     xml.cpp
     image.cpp
     draw_line.cpp
+    compositor.cpp
 )
 
 target_link_libraries(tests PRIVATE grvl Catch2::Catch2WithMain)
