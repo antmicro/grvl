@@ -21,10 +21,10 @@
 #include <grvl/JSObjectBuilder.h>
 #include <grvl/Misc.h>
 #include <grvl/Painter.h>
-#include <grvl/component/Button.h>
-#include <optional>
 #include <grvl/component/AbstractButton.h>
+#include <grvl/component/Button.h>
 #include <grvl/render/RasterizerState.h>
+#include <optional>
 
 namespace grvl {
     class Manager;
@@ -94,9 +94,21 @@ namespace grvl {
         void SetShowStateIndicator(bool show) { showStateIndicator = show; }
         bool GetShowStateIndicator() const { return showStateIndicator; }
 
-        void SetSwitchOnBackgroundColor(uint32_t color) { switchOnBackgroundColor = color; }
-        void SetSwitchOnTextColor(uint32_t color) { switchOnTextColor = color; }
-        void SetSwitchOnIcoColor(uint32_t color) { switchOnIcoColor = color; }
+        void SetSwitchOnBackgroundColor(uint32_t color)
+        {
+            switchOnBackgroundColor = color;
+            InvalidateState();
+        }
+        void SetSwitchOnTextColor(uint32_t color)
+        {
+            switchOnTextColor = color;
+            InvalidateState();
+        }
+        void SetSwitchOnIcoColor(uint32_t color)
+        {
+            switchOnIcoColor = color;
+            InvalidateState();
+        }
         uint32_t GetSwitchOnBackgroundColor() const { return switchOnBackgroundColor.value_or(ActiveBackgroundColor); }
         uint32_t GetSwitchOnTextColor() const { return switchOnTextColor.value_or(ActiveTextColor); }
         uint32_t GetSwitchOnIcoColor() const { return switchOnIcoColor.value_or(ActiveIcoColor); }

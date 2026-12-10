@@ -21,6 +21,7 @@
 #include <grvl/Manager.h>
 #include <grvl/component/Label.h>
 #include <grvl/component/ProgressBar.h>
+#include <grvl/component/SwitchButton.h>
 #include <grvl/container/GridRow.h>
 #include <grvl/grvl.h>
 #include <grvl/render/SoftwareCompositor.h>
@@ -285,6 +286,21 @@ TEST_CASE("Components redraw their state after a visual setter", "[compositor]")
 
         row.SetBackgroundColor(0xFF0000FF);
         drawFrame(row);
+        REQUIRE(countPixels(0xFF0000FF) == width * height);
+    }
+
+    SECTION("SwitchButton ON color")
+    {
+        SwitchButton toggle;
+        toggle.SetShowStateIndicator(false);
+        toggle.SetSize(width, height);
+        toggle.SetSwitchState(true);
+        toggle.SetSwitchOnBackgroundColor(0xFFFF0000);
+        drawFrame(toggle);
+        REQUIRE(countPixels(0xFFFF0000) == width * height);
+
+        toggle.SetSwitchOnBackgroundColor(0xFF0000FF);
+        drawFrame(toggle);
         REQUIRE(countPixels(0xFF0000FF) == width * height);
     }
 
