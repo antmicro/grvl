@@ -184,6 +184,14 @@ namespace grvl {
         virtual void DrawBackgroundItems(Painter& painter, int32_t RenderX, int32_t RenderY, int32_t RenderWidth, int32_t RenderHeight);
         virtual void DrawText(Painter& painter, int32_t RenderX, int32_t RenderY, int32_t RenderWidth, int32_t RenderHeight);
 
+        struct RenderColors {
+            uint32_t background;
+            uint32_t text;
+            uint32_t ico;
+        };
+
+        virtual RenderColors GetRenderColors() const;
+
         void CalculateContentLayout();
 
         bool ShouldCancelTouchOnMove(int32_t StartX, int32_t StartY, int32_t DeltaX, int32_t DeltaY) const override;

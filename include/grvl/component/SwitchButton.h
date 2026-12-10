@@ -20,7 +20,8 @@
 #include <grvl/Event.h>
 #include <grvl/JSObjectBuilder.h>
 #include <grvl/Painter.h>
-#include <grvl/component/AbstractButton.h>
+#include <grvl/component/Button.h>
+#include <optional>
 
 namespace grvl {
     class Manager;
@@ -45,17 +46,17 @@ namespace grvl {
     /// * onSwitchON              - event invoked when switch button is switched to ON mode
     /// * onSwitchOFF             - event invoked when switch button is switched to OFF mode
     ///
-    class SwitchButton : public AbstractButton {
+    class SwitchButton : public Button {
     public:
         static constexpr const char* name = "SwitchButton";
         SwitchButton()
-            : AbstractButton()
+            : Button()
         {
             BackgroundColor = COLOR_ARGB8888_LIGHTGRAY;
         }
 
         SwitchButton(int32_t x, int32_t y, int32_t width, int32_t height)
-            : AbstractButton(x, y, width, height)
+            : Button(x, y, width, height)
         {
             BackgroundColor = COLOR_ARGB8888_LIGHTGRAY;
         }
@@ -78,6 +79,17 @@ namespace grvl {
         void SetStateIndicatorHeight(uint32_t value);
         void SetStateIndicatorArcRadius(uint32_t value);
 
+        // Configure the rendering mode before initializing the button's content.
+        void SetShowStateIndicator(bool show) { showStateIndicator = show; }
+        bool GetShowStateIndicator() const { return showStateIndicator; }
+
+        void SetSwitchOnBackgroundColor(uint32_t color) { switchOnBackgroundColor = color; }
+        void SetSwitchOnTextColor(uint32_t color) { switchOnTextColor = color; }
+        void SetSwitchOnIcoColor(uint32_t color) { switchOnIcoColor = color; }
+        uint32_t GetSwitchOnBackgroundColor() const { return switchOnBackgroundColor.value_or(ActiveBackgroundColor); }
+        uint32_t GetSwitchOnTextColor() const { return switchOnTextColor.value_or(ActiveTextColor); }
+        uint32_t GetSwitchOnIcoColor() const { return switchOnIcoColor.value_or(ActiveIcoColor); }
+
         static SwitchButton* BuildFromXML(XmlElement xml);
 
         void Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY) override;
@@ -87,7 +99,15 @@ namespace grvl {
         GENERATE_DUK_BOOLEAN_GETTER(SwitchButton, SwitchState, GetSwitchState)
         GENERATE_DUK_BOOLEAN_SETTER(SwitchButton, SwitchState, SetSwitchState)
 
+        GENERATE_DUK_UNSIGNED_INT_GETTER(SwitchButton, SwitchOnBackgroundColor, GetSwitchOnBackgroundColor)
+        GENERATE_DUK_UNSIGNED_INT_SETTER(SwitchButton, SwitchOnBackgroundColor, SetSwitchOnBackgroundColor)
+        GENERATE_DUK_UNSIGNED_INT_GETTER(SwitchButton, SwitchOnTextColor, GetSwitchOnTextColor)
+        GENERATE_DUK_UNSIGNED_INT_SETTER(SwitchButton, SwitchOnTextColor, SetSwitchOnTextColor)
+        GENERATE_DUK_UNSIGNED_INT_GETTER(SwitchButton, SwitchOnIcoColor, GetSwitchOnIcoColor)
+        GENERATE_DUK_UNSIGNED_INT_SETTER(SwitchButton, SwitchOnIcoColor, SetSwitchOnIcoColor)
+
     protected:
+        RenderColors GetRenderColors() const override;
         virtual void DrawActiveState(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY, int32_t RenderWidth, int32_t RenderHeight);
         virtual void DrawInactiveState(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY, int32_t RenderWidth, int32_t RenderHeight);
 
@@ -99,8 +119,12 @@ namespace grvl {
         uint32_t stateIndicatorWidth { 0 };
         uint32_t stateIndicatorHeight { 0 };
         uint32_t stateIndicatorArcRadius { 0 };
+        bool showStateIndicator { true };
+        std::optional<uint32_t> switchOnBackgroundColor;
+        std::optional<uint32_t> switchOnTextColor;
+        std::optional<uint32_t> switchOnIcoColor;
 
-        virtual Touch::TouchResponse ProcessMove(int32_t StartX, int32_t StartY, int32_t DeltaX, int32_t DeltaY);
+        Touch::TouchResponse ProcessMove(int32_t StartX, int32_t StartY, int32_t DeltaX, int32_t DeltaY) override;
     };
 
 } /* namespace grvl */

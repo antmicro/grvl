@@ -147,21 +147,20 @@ namespace grvl {
         painter.PopDrawingBound();
     }
 
+    Button::RenderColors Button::GetRenderColors() const
+    {
+        if(State == On || State == Pressed || State == OnAndSelected || isFocused) {
+            return { ActiveBackgroundColor, ActiveTextColor, ActiveIcoColor };
+        }
+        if(State == Off || State == Released || State == OffAndSelected) {
+            return { BackgroundColor, TextColor, IcoColor };
+        }
+        return { COLOR_ARGB8888_TRANSPARENT, COLOR_ARGB8888_TRANSPARENT, COLOR_ARGB8888_TRANSPARENT };
+    }
+
     void Button::DrawBackgroundItems(Painter& painter, int32_t RenderX, int32_t RenderY, int32_t RenderWidth, int32_t RenderHeight)
     {
-        uint32_t TempBackgroundColor = COLOR_ARGB8888_TRANSPARENT;
-        uint32_t TempIcoColor = COLOR_ARGB8888_TRANSPARENT;
-
-        if(State == On || State == Pressed || State == OnAndSelected || isFocused) {
-            TempBackgroundColor = ActiveBackgroundColor;
-            TempIcoColor = ActiveIcoColor;
-        } else if(State == Off || State == Released || State == OffAndSelected) {
-            TempBackgroundColor = BackgroundColor;
-            TempIcoColor = ActiveIcoColor;
-        } else if(State == Off || State == Released || State == OffAndSelected) {
-            TempBackgroundColor = BackgroundColor;
-            TempIcoColor = IcoColor;
-        }
+        const auto TempBackgroundColor = GetRenderColors().background;
 
         if(TempBackgroundColor > 0 && TempBackgroundColor & 0xFF000000) {
             if(BorderArcRadius > 0 && BorderType == BorderTypeBits::BOX) {
@@ -189,16 +188,7 @@ namespace grvl {
 
     void Button::DrawText(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY, int32_t RenderWidth, int32_t RenderHeight)
     {
-        uint32_t TempTextColor = COLOR_ARGB8888_TRANSPARENT;
-        uint32_t TempIcoColor = COLOR_ARGB8888_TRANSPARENT;
-
-        if(State == On || State == Pressed || State == OnAndSelected || isFocused) {
-            TempTextColor = ActiveTextColor;
-            TempIcoColor = ActiveIcoColor;
-        } else if(State == Off || State == Released || State == OffAndSelected) {
-            TempTextColor = TextColor;
-            TempIcoColor = IcoColor;
-        }
+        const auto colors = GetRenderColors();
 
         if(layout.hasText) {
             painter.DisplayBoundedAntialiasedString(ButtonFont, ParentRenderX + layout.textX,
@@ -206,7 +196,7 @@ namespace grvl {
                                                     ParentRenderX, ParentRenderY,
                                                     Width,
                                                     Height,
-                                                    Text.c_str(), TempTextColor);
+                                                    Text.c_str(), colors.text);
         }
 
         if(layout.hasIco) {
@@ -215,7 +205,7 @@ namespace grvl {
                                                   ParentRenderX, ParentRenderY,
                                                   Width,
                                                   Height,
-                                                  IcoChar, TempIcoColor);
+                                                  IcoChar, colors.ico);
         }
     }
 

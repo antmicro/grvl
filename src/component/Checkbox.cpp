@@ -29,7 +29,7 @@ namespace grvl {
         Manager& man = Manager::GetInstance();
         Checkbox* result = new Checkbox();
 
-        result->InitFromXML(xml);
+        result->AbstractButton::InitFromXML(xml);
 
         result->SetOnSwitchONEvent(man.GetOrCreateCallback(xml.Attribute("onSwitchON").ParseCallback().GetOr({})));
         result->SetOnSwitchOFFEvent(man.GetOrCreateCallback(xml.Attribute("onSwitchOFF").ParseCallback().GetOr({})));

@@ -20,7 +20,7 @@
 namespace grvl {
 
     SwitchButton::SwitchButton(const SwitchButton& other)
-        : AbstractButton(other)
+        : Button(other)
         , switchState { other.switchState }
         , previousSwitchState { other.previousSwitchState }
         , onSwitchON { other.onSwitchON }
@@ -28,6 +28,10 @@ namespace grvl {
         , stateIndicatorWidth { other.stateIndicatorWidth }
         , stateIndicatorHeight { other.stateIndicatorHeight }
         , stateIndicatorArcRadius { other.stateIndicatorArcRadius }
+        , showStateIndicator { other.showStateIndicator }
+        , switchOnBackgroundColor { other.switchOnBackgroundColor }
+        , switchOnTextColor { other.switchOnTextColor }
+        , switchOnIcoColor { other.switchOnIcoColor }
     {
         onSwitchON.SetSenderPointer(this);
         onSwitchOFF.SetSenderPointer(this);
@@ -39,7 +43,7 @@ namespace grvl {
             return *this;
         }
 
-        AbstractButton::operator=(other);
+        Button::operator=(other);
 
         switchState = other.switchState;
         previousSwitchState = other.previousSwitchState;
@@ -48,6 +52,10 @@ namespace grvl {
         stateIndicatorWidth = other.stateIndicatorWidth;
         stateIndicatorHeight = other.stateIndicatorHeight;
         stateIndicatorArcRadius = other.stateIndicatorArcRadius;
+        showStateIndicator = other.showStateIndicator;
+        switchOnBackgroundColor = other.switchOnBackgroundColor;
+        switchOnTextColor = other.switchOnTextColor;
+        switchOnIcoColor = other.switchOnIcoColor;
 
         onSwitchON.SetSenderPointer(this);
         onSwitchOFF.SetSenderPointer(this);
@@ -62,6 +70,11 @@ namespace grvl {
 
     void SwitchButton::Draw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY)
     {
+        if(!showStateIndicator) {
+            Button::Draw(painter, ParentRenderX, ParentRenderY);
+            return;
+        }
+
         if(!Visible || Width <= 0 || Height <= 0) {
             return;
         }
@@ -82,6 +95,15 @@ namespace grvl {
         }
 
         DrawBorderIfNecessary(painter, RenderX, RenderY, Width, Height);
+    }
+
+    Button::RenderColors SwitchButton::GetRenderColors() const
+    {
+        // Keep the latched appearance independent of the transient pressed state.
+        if(!showStateIndicator && switchState && State != On && State != Pressed && State != OnAndSelected) {
+            return { GetSwitchOnBackgroundColor(), GetSwitchOnTextColor(), GetSwitchOnIcoColor() };
+        }
+        return Button::GetRenderColors();
     }
 
     void SwitchButton::DrawActiveState(Painter& painter, int32_t RenderX, int32_t RenderY, int32_t RenderWidth, int32_t RenderHeight)
@@ -127,7 +149,7 @@ namespace grvl {
 
     void SwitchButton::OnRelease()
     {
-        if(previousSwitchState != switchState) {
+        if(showStateIndicator && previousSwitchState != switchState) {
             if(switchState) {
                 Manager::GetInstance().GetEventsQueueInstance().push(&onSwitchON);
             } else {
@@ -140,7 +162,7 @@ namespace grvl {
     void SwitchButton::OnClick()
     {
 
-        if(previousSwitchState == switchState) {
+        if(!showStateIndicator || previousSwitchState == switchState) {
             if(!switchState) {
                 switchState = true;
                 Manager::GetInstance().GetEventsQueueInstance().push(&onSwitchON);
@@ -182,24 +204,38 @@ namespace grvl {
         Manager& man = Manager::GetInstance();
         SwitchButton* result = new SwitchButton();
 
-        result->InitFromXML(xml);
-        static constexpr auto defaultTextColor = 0xFFFFFFFF;
+        result->SetShowStateIndicator(xml.Attribute("showStateIndicator").ElseStyle().Parse<bool>().GetOr(true));
+        if(result->GetShowStateIndicator()) {
+            // Preserve the original switch's image and indicator semantics.
+            result->AbstractButton::InitFromXML(xml);
+            if(auto image = xml.Attribute("image").ElseStyle()) {
+                const std::string id = image.Get();
+                result->SetImage(Image());
+                man.BindImageContentToImage(id.c_str(), result->GetImagePointer());
+            }
 
-        if(auto image = xml.Attribute("image").ElseStyle()) {
-            const std::string id = image.Get();
-            result->SetImage(Image());
-            man.BindImageContentToImage(id.c_str(), result->GetImagePointer());
+            if((result->GetWidth() + result->GetHeight()) <= 0 && !result->GetImagePointer()->IsEmpty()) {
+                result->SetSize(result->GetImagePointer()->GetWidth(), result->GetImagePointer()->GetHeight());
+            }
+
+            result->SetOnLongPressEvent(man.GetOrCreateCallback(xml.Attribute("onLongPress").ParseCallback().GetOr({})));
+            result->SetOnLongPressRepeatEvent(man.GetOrCreateCallback(xml.Attribute("onLongPressRepeat").ParseCallback().GetOr({})));
+        } else {
+            result->Button::InitFromXML(xml);
         }
 
-        if((result->GetWidth() + result->GetHeight()) <= 0 && !result->GetImagePointer()->IsEmpty()) {
-            result->SetSize(result->GetImagePointer()->GetWidth(), result->GetImagePointer()->GetHeight());
+        if(auto color = xml.Attribute("switchOnBackgroundColor").ElseStyle().ParseColor()) {
+            result->SetSwitchOnBackgroundColor(color.Get());
+        }
+        if(auto color = xml.Attribute("switchOnTextColor").ElseStyle().ParseColor()) {
+            result->SetSwitchOnTextColor(color.Get());
+        }
+        if(auto color = xml.Attribute("switchOnIcoColor").ElseStyle().ParseColor()) {
+            result->SetSwitchOnIcoColor(color.Get());
         }
 
         result->SetOnSwitchONEvent(man.GetOrCreateCallback(xml.Attribute("onSwitchON").ParseCallback().GetOr({})));
         result->SetOnSwitchOFFEvent(man.GetOrCreateCallback(xml.Attribute("onSwitchOFF").ParseCallback().GetOr({})));
-        result->SetOnLongPressEvent(man.GetOrCreateCallback(xml.Attribute("onLongPress").ParseCallback().GetOr({})));
-        result->SetOnLongPressRepeatEvent(man.GetOrCreateCallback(xml.Attribute("onLongPressRepeat").ParseCallback().GetOr({})));
-
         result->SetStateIndicatorWidth(xml.Attribute("stateIndicatorWidth").ElseStyle().Parse<int32_t>().GetOr(result->GetHeight()));
         result->SetStateIndicatorHeight(xml.Attribute("stateIndicatorHeight").ElseStyle().Parse<int32_t>().GetOr(result->GetHeight()));
         result->SetStateIndicatorArcRadius(xml.Attribute("stateIndicatorArcRadius").ElseStyle().Parse<int32_t>().GetOr(result->GetBorderArcRadius()));
@@ -211,6 +247,10 @@ namespace grvl {
 
     Touch::TouchResponse SwitchButton::ProcessMove(int32_t StartX, int32_t StartY, int32_t DeltaX, int32_t DeltaY)
     {
+        if(!showStateIndicator) {
+            return Button::ProcessMove(StartX, StartY, DeltaX, DeltaY);
+        }
+
         Touch::TouchResponse res = Touch::TouchHandled;
 
         if(!previousSwitchState) {
@@ -254,7 +294,10 @@ namespace grvl {
 
     void SwitchButton::PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder)
     {
-        AbstractButton::PopulateJavaScriptObject(jsObjectBuilder);
+        Button::PopulateJavaScriptObject(jsObjectBuilder);
+        jsObjectBuilder.AddProperty("switchOnBackgroundColor", SwitchButton::JSGetSwitchOnBackgroundColorWrapper, SwitchButton::JSSetSwitchOnBackgroundColorWrapper);
+        jsObjectBuilder.AddProperty("switchOnTextColor", SwitchButton::JSGetSwitchOnTextColorWrapper, SwitchButton::JSSetSwitchOnTextColorWrapper);
+        jsObjectBuilder.AddProperty("switchOnIcoColor", SwitchButton::JSGetSwitchOnIcoColorWrapper, SwitchButton::JSSetSwitchOnIcoColorWrapper);
         jsObjectBuilder.AddProperty("switchState", SwitchButton::JSGetSwitchStateWrapper, SwitchButton::JSSetSwitchStateWrapper);
     }
 
