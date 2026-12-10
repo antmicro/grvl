@@ -16,9 +16,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <grvl/Font.h>
 #include <grvl/Format.h>
 #include <grvl/Manager.h>
+#include <grvl/component/Label.h>
 #include <grvl/component/ProgressBar.h>
+#include <grvl/container/GridRow.h>
 #include <grvl/grvl.h>
 #include <grvl/render/SoftwareCompositor.h>
 #include <grvl/render/SoftwareRasterizer.h>
@@ -247,4 +250,56 @@ TEST_CASE("Deprecated Manager initialization uses the given framebuffers and rot
     REQUIRE((shown[0] & 0x00FFFFFF) == 0x00FFFFFF);
 
     grvl::grvl::Destroy();
+}
+
+TEST_CASE("Components redraw their state after a visual setter", "[compositor]")
+{
+    CompositorEnvironment environment;
+    constexpr int width = 40;
+    constexpr int height = 20;
+    SoftwareCompositor compositor(width, height, Format::ARGB8888);
+
+    const auto drawFrame = [&](Component& component) {
+        auto background = compositor.CreateState(0, 0, width, height, 0xFF000000u);
+        compositor.Enqueue(*background);
+        component.Draw(compositor, 0, 0);
+        compositor.WaitForQueue();
+    };
+    const auto countPixels = [&](uint32_t color) {
+        int count = 0;
+        for(int y = 0; y < height; ++y) {
+            for(int x = 0; x < width; ++x) {
+                count += ReadPixel(compositor, Format::ARGB8888, width, x, y) == color;
+            }
+        }
+        return count;
+    };
+
+    SECTION("GridRow background color")
+    {
+        GridRow row;
+        row.SetSize(width, height);
+        row.SetBackgroundColor(0xFFFF0000);
+        drawFrame(row);
+        REQUIRE(countPixels(0xFFFF0000) == width * height);
+
+        row.SetBackgroundColor(0xFF0000FF);
+        drawFrame(row);
+        REQUIRE(countPixels(0xFF0000FF) == width * height);
+    }
+
+    SECTION("Label font")
+    {
+        GrvlBakedFont font(GRVL_TEST_FONT);
+        Label label;
+        label.SetSize(width, height);
+        label.SetText("ab");
+        label.SetTextColor(0xFFFFFFFF);
+        drawFrame(label);
+        REQUIRE(countPixels(0xFF000000) == width * height);
+
+        label.SetTextFont(&font);
+        drawFrame(label);
+        REQUIRE(countPixels(0xFF000000) < width * height);
+    }
 }

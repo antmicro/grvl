@@ -54,6 +54,7 @@ namespace grvl {
     void Label::SetWrapping(bool wrapping)
     {
         Wrapping = wrapping;
+        InvalidateState();
     }
 
     HorizontalAlignment Label::GetMode()
@@ -149,6 +150,7 @@ namespace grvl {
     void Label::SetTextFont(Font* font)
     {
         TextFont = font;
+        InvalidateState();
     }
 
     Font* Label::GetTextFont()

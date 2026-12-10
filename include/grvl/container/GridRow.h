@@ -74,6 +74,7 @@ namespace grvl {
         DelOnCopy<RasterizerState> backgroundState;
 
         void ReorderElements();
+        void InvalidateState() override;
     };
 
 } /* namespace grvl */

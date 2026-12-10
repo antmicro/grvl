@@ -115,11 +115,13 @@ namespace grvl {
     void CircleProgressBar::SetStartAngle(float angle)
     {
         StartAngle = ConstrainAngle(angle);
+        InvalidateState();
     }
 
     void CircleProgressBar::SetEndAngle(float angle)
     {
         EndAngle = ConstrainAngle(angle);
+        InvalidateState();
     }
 
     float CircleProgressBar::GetStartAngle() const
@@ -135,23 +137,27 @@ namespace grvl {
     void CircleProgressBar::SetRadius(int32_t radius)
     {
         Radius = radius;
+        InvalidateState();
     }
 
     void CircleProgressBar::SetThickness(int32_t thickness)
     {
         Thickness = thickness;
+        InvalidateState();
     }
 
     void CircleProgressBar::SetColors(uint32_t start, uint32_t end)
     {
         StartColor = start;
         EndColor = end;
+        InvalidateState();
     }
 
     void CircleProgressBar::SetColor(uint32_t color)
     {
         StartColor = color;
         EndColor = color;
+        InvalidateState();
     }
 
     int32_t CircleProgressBar::GetRadius() const

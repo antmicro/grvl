@@ -52,6 +52,7 @@ namespace grvl {
             Elements[i]->SetSize(Elements[i]->GetWidth(), height);
         }
         ReorderElements();
+        InvalidateState();
     }
 
     void GridRow::ReorderElements()
@@ -136,6 +137,12 @@ namespace grvl {
         }
 
         return parent;
+    }
+
+    void GridRow::InvalidateState()
+    {
+        Container::InvalidateState();
+        backgroundState = nullptr;
     }
 
 } /* namespace grvl */

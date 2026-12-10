@@ -111,6 +111,7 @@ namespace grvl {
     void TextInput::SetBasicText(const char* text)
     {
         basicText = text;
+        InvalidateState();
     }
 
     void TextInput::OnClick()
@@ -166,6 +167,7 @@ namespace grvl {
     void TextInput::SetType(InputType type)
     {
         this->type = type;
+        InvalidateState();
     }
 
     const char* TextInput::GetType() const
@@ -176,6 +178,7 @@ namespace grvl {
     void TextInput::SetType(const char* type)
     {
         this->type = type;
+        InvalidateState();
     }
 
     void TextInput::SetAutoFocus(bool enabled)
@@ -216,6 +219,7 @@ namespace grvl {
     void TextInput::SetCursorEnabled(bool enabled)
     {
         cursorEnabled = enabled;
+        InvalidateState();
     }
 
     bool TextInput::IsCursorEnabled() const
@@ -226,6 +230,7 @@ namespace grvl {
     void TextInput::SetCursorColor(uint32_t color)
     {
         cursorColor = color;
+        InvalidateState();
     }
 
     uint32_t TextInput::GetCursorColor() const
