@@ -19,6 +19,8 @@
 #include <grvl/render/SoftwareRasterizer.h>
 #include <grvl/render/SoftwareRasterizerState.h>
 
+#include <cstring>
+
 namespace grvl {
     SoftwareCompositor::SoftwareCompositor(uint32_t width, uint32_t height, Format format)
         : width(width)
@@ -74,14 +76,47 @@ namespace grvl {
         if(framebufferPainter == nullptr) {
             framebufferPainter = std::make_unique<SoftwareRasterizer>();
         }
-        framebufferPainter->AssignBuffer(GetFramebufferPointer(0), format);
+        framebufferPainter->AssignBuffer(GetDrawBuffer(), format);
         framebufferPainter->SetDisplaySize(width, height);
         return *framebufferPainter;
+    }
+
+    void SoftwareCompositor::SetRotation(bool rot)
+    {
+        rotated = rot;
+        if(rotated && unrotatedBuffer == nullptr) {
+            unrotatedBuffer = std::make_unique<uint8_t[]>(static_cast<size_t>(GetFormatStride(format)) * width * height);
+        } else if(!rotated) {
+            unrotatedBuffer.reset();
+        }
+    }
+
+    uint8_t* SoftwareCompositor::GetDrawBuffer() const
+    {
+        return rotated ? unrotatedBuffer.get() : GetFramebufferPointer(0);
+    }
+
+    void SoftwareCompositor::RotateIntoFramebuffer()
+    {
+        const size_t stride = GetFormatStride(format);
+        const uint8_t* in = unrotatedBuffer.get();
+        uint8_t* out = GetFramebufferPointer(0);
+
+        for(int32_t y = 0; y < height; ++y) {
+            for(int32_t x = 0; x < width; ++x) {
+                std::memcpy(out + (static_cast<size_t>(width - 1 - x) * height + y) * stride,
+                            in + (static_cast<size_t>(y) * width + x) * stride, stride);
+            }
+        }
     }
 
     void SoftwareCompositor::FinishFrame()
     {
         ResetBoundsStack();
+
+        if(rotated) {
+            RotateIntoFramebuffer();
+        }
 
         if(grvl::Callbacks()->wait_for_vsync) {
             grvl::Callbacks()->wait_for_vsync();
@@ -153,7 +188,7 @@ namespace grvl {
             // The fill callback can't blend, so blend a row of the color line by line
             blendRow.assign(curBounds.Width(), swState.GetSingleColor());
             for(int32_t row = 0; row < curBounds.Height(); ++row) {
-                const uintptr_t out = reinterpret_cast<uintptr_t>(GetFramebufferPointer(0)) + outPositionOffset
+                const uintptr_t out = reinterpret_cast<uintptr_t>(GetDrawBuffer()) + outPositionOffset
                     + static_cast<uintptr_t>(row) * width * GetFormatStride(format);
                 grvl::Callbacks()->blit(
                     reinterpret_cast<uintptr_t>(blendRow.data()), out, out,
@@ -162,7 +197,7 @@ namespace grvl {
             }
         } else if(swState.IsSingleColor()) {
             grvl::Callbacks()->fill(
-                reinterpret_cast<uintptr_t>(GetFramebufferPointer(0)) + outPositionOffset,
+                reinterpret_cast<uintptr_t>(GetDrawBuffer()) + outPositionOffset,
                 curBounds.Width(),
                 curBounds.Height(),
                 width - curBounds.Width(),
@@ -171,8 +206,8 @@ namespace grvl {
         } else {
             grvl::Callbacks()->blit(
                 reinterpret_cast<uintptr_t>(swState.GetPixelData()) + inPositionOffset,
-                GetFormatAlphaChannel(swState.GetFormat()) ? reinterpret_cast<uintptr_t>(GetFramebufferPointer(0)) + outPositionOffset : 0,
-                reinterpret_cast<uintptr_t>(GetFramebufferPointer(0)) + outPositionOffset,
+                GetFormatAlphaChannel(swState.GetFormat()) ? reinterpret_cast<uintptr_t>(GetDrawBuffer()) + outPositionOffset : 0,
+                reinterpret_cast<uintptr_t>(GetDrawBuffer()) + outPositionOffset,
                 curBounds.Width(),
                 curBounds.Height(),
                 swState.GetWidth() - curBounds.Width(),

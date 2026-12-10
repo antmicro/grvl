@@ -68,6 +68,15 @@ namespace grvl {
 
         [[nodiscard]] std::string GetDebugString() const override;
 
+        /// Rotate the displayed frame by 90 degrees. The frame is drawn unrotated, at the size the compositor was
+        /// made with, and rotated into the framebuffer at the end of the frame: logical (x, y) is stored at
+        /// (width - 1 - x) * height + y, so the framebuffer is `height` pixels wide.
+        void SetRotation(bool rot) override;
+        [[nodiscard]] bool IsRotated() const override
+        {
+            return rotated;
+        }
+
         [[nodiscard]] uint8_t* GetFramebufferPointer(size_t index = 0) const
         {
             if(auto* ptr_arr = std::get_if<std::array<uint8_t*, 2>>(&framebuffers)) {
@@ -86,6 +95,9 @@ namespace grvl {
             DrawingBound,
             DrawingBoundPop>;
 
+        [[nodiscard]] uint8_t* GetDrawBuffer() const;
+        void RotateIntoFramebuffer();
+
         void ProcessQueueItem();
         void ProcessRasterizerState(const RasterizerState& state);
         void ResetBoundsStack();
@@ -101,6 +113,8 @@ namespace grvl {
             framebuffers { std::array<uint8_t*, 2> {} };
         std::unique_ptr<SoftwareRasterizer> framebufferPainter { nullptr };
         std::vector<uint32_t> blendRow; // A row of a semi-transparent single color state
+        bool rotated { false };
+        std::unique_ptr<uint8_t[]> unrotatedBuffer; // What is drawn when rotated
     };
 } // namespace grvl
 

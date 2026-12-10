@@ -574,10 +574,6 @@ namespace grvl {
 
     Manager& Manager::AddImageContentToContainer(std::string name, ImageContent* image)
     {
-        if(compositor->IsRotated())
-            if(!image->IsRotated())
-                image->Rotate90();
-
         contentManager.RegisterContent(name, image);
 
         return *this;
@@ -1791,9 +1787,6 @@ namespace grvl {
     Manager& Manager::SetLogoImage(const Image& logo)
     {
         LogoImage = logo;
-        if(compositor->IsRotated() && !LogoImage.GetContent()->IsRotated()) {
-            LogoImage.GetContent()->Rotate90();
-        }
         return *this;
     }
 

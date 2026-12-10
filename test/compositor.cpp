@@ -170,3 +170,43 @@ TEST_CASE("Rounded components keep their corners transparent on a framebuffer wi
     REQUIRE((ReadPixel(compositor, Format::XRGB8888, width, 0, 0) & 0x00FFFFFF) == 0x00FFFFFF);
     REQUIRE((ReadPixel(compositor, Format::XRGB8888, width, width / 2, height / 2) & 0x00FFFFFF) == 0x0000FF00);
 }
+
+TEST_CASE("Rotated compositor shows the frame turned by 90 degrees", "[compositor]")
+{
+    CompositorEnvironment environment;
+    constexpr int width = 5;
+    constexpr int height = 3;
+
+    // The same scene: a background, an opaque and a semi-transparent rectangle, and a clipped state
+    const auto drawScene = [&](SoftwareCompositor& compositor) {
+        auto background = compositor.CreateState(0, 0, width, height, 0xFF102030u);
+        auto opaque = compositor.CreateState(1, 0, 2, 2, 0xFFFF0000u);
+        auto shade = compositor.CreateState(2, 1, 3, 2, 0x8000FF00u);
+        auto pattern = compositor.CreateState(0, 0, 3, 1, Format::ARGB8888);
+        pattern->GetRasterizer().FillRectangle(0, 0, 1, 1, 0xFF0000FF);
+        pattern->GetRasterizer().FillRectangle(2, 0, 1, 1, 0xFFFFFFFF);
+        pattern->SetPosition(-1, 2);
+        for(const auto* state : { background.get(), opaque.get(), shade.get(), pattern.get() }) {
+            compositor.Enqueue(*state);
+        }
+        compositor.WaitForQueue();
+        compositor.FinishFrame();
+    };
+
+    SoftwareCompositor plain(width, height, Format::XRGB8888);
+    SoftwareCompositor rotated(width, height, Format::XRGB8888);
+    rotated.SetRotation(true);
+    REQUIRE(rotated.IsRotated());
+    drawScene(plain);
+    drawScene(rotated);
+
+    // The finished frame is in framebuffer 1 after the swap; the rotated one is `height` pixels wide
+    const auto* expected = reinterpret_cast<const uint32_t*>(plain.GetFramebufferPointer(1));
+    const auto* shown = reinterpret_cast<const uint32_t*>(rotated.GetFramebufferPointer(1));
+    for(int y = 0; y < height; ++y) {
+        for(int x = 0; x < width; ++x) {
+            INFO("pixel " << x << "," << y);
+            REQUIRE(shown[(width - 1 - x) * height + y] == expected[y * width + x]);
+        }
+    }
+}
