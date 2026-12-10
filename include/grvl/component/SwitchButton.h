@@ -35,6 +35,14 @@ namespace grvl {
     /// * width                   - widget width in pixels
     /// * height                  - widget height in pixels
     /// * visible                 - indicates if the widget is visible
+    /// * state                   - initial switch state, OFF by default
+    /// * showStateIndicator      - true (default): a slide switch with a state indicator;
+    ///                             false: a toggle button, laid out and drawn like a Button
+    /// * switchOnBackgroundColor - toggle button background while ON, activeBackgroundColor by default
+    /// * switchOnTextColor       - toggle button text color while ON, activeTextColor by default
+    /// * switchOnIcoColor        - toggle button icon color while ON, activeIcoColor by default
+    ///
+    /// A toggle button shows its focus with activeBorderColor.
     ///
     /// XML events:
     /// * onClick                 - event invoked when touch is released, but only when it has not left the boundaries

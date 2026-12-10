@@ -319,9 +319,9 @@ Derives all attributes from `Button` with the addition of:
 In toggle mode, the normal Button layout and image attributes apply, including
 `alignment`, `contentLayout`, `imageTextGap`, `padding`, and explicit image positions.
 Images are drawn as ordinary Button images, without switching their frame on toggle.
-The normal active colors are used while pressed; the latched ON colors take
-precedence over focus highlighting when not pressed. Use distinct active and
-switchOn colors to distinguish a focused OFF button from an ON button.
+The normal active colors are used while pressed; otherwise the colors follow the
+ON/OFF state, also when the button is focused. Focus is shown with
+`activeBorderColor` instead, so give the toggle a border to make its focus visible.
 The three switchOn colors and `switchState` are also accessible in JavaScript.
 
 #### Example
@@ -339,6 +339,7 @@ For a toggle with an inline image and label:
     contentLayout="Inline" alignment="Left" padding="12" imageTextGap="8"
     backgroundColor="#FF303030" activeBackgroundColor="#FF505050"
     switchOnBackgroundColor="#FF3070D0"
+    borderType="box" borderColor="#FF303030" activeBorderColor="#FFFFFFFF"
     onSwitchON="EnableWifi" onSwitchOFF="DisableWifi" />
 ```
 

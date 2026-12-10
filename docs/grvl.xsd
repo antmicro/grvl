@@ -230,6 +230,33 @@
                     <xs:attribute name="onLongPress" type="functionType"/>
                     <xs:attribute name="onLongPressRepeat" type="functionType"/>
                     <xs:attribute name="image" type="idType"/>
+                    <xs:attribute name="state" type="xs:boolean"/>
+                    <xs:attribute name="stateIndicatorWidth" type="xs:integer"/>
+                    <xs:attribute name="stateIndicatorHeight" type="xs:integer"/>
+                    <xs:attribute name="stateIndicatorArcRadius" type="xs:integer"/>
+                    <xs:attribute name="showStateIndicator" type="xs:boolean"/>
+                    <xs:attribute name="switchOnBackgroundColor" type="colorType"/>
+                    <xs:attribute name="switchOnTextColor" type="colorType"/>
+                    <xs:attribute name="switchOnIcoColor" type="colorType"/>
+                    <xs:attribute name="activeTextColor" type="colorType"/>
+                    <xs:attribute name="icoFont" type="xs:string"/>
+                    <xs:attribute name="icoColor" type="colorType"/>
+                    <xs:attribute name="activeIcoColor" type="colorType"/>
+                    <xs:attribute name="activeBorderColor" type="colorType"/>
+                    <xs:attribute name="text_top_offset" type="xs:integer"/>
+                    <xs:attribute name="image_x" type="xs:integer"/>
+                    <xs:attribute name="image_y" type="xs:integer"/>
+                    <xs:attribute name="alignment" type="alignmentType" />
+                    <xs:attribute name="contentLayout">
+                        <xs:simpleType>
+                            <xs:restriction base="xs:string">
+                                <xs:enumeration value="Overlay" />
+                                <xs:enumeration value="Inline"/>
+                            </xs:restriction>
+                        </xs:simpleType>
+                    </xs:attribute>
+                    <xs:attribute name="imageTextGap" type="xs:integer"/>
+                    <xs:attribute name="padding" type="xs:integer"/>
                 </xs:extension>
             </xs:complexContent>
         </xs:complexType>
