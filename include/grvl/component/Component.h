@@ -23,6 +23,7 @@
 #include <grvl/JSObjectBuilder.h>
 #include <grvl/Painter.h>
 #include <grvl/Touch.h>
+#include <grvl/Transition.h>
 #include <grvl/impl/Element.h>
 
 #include <duktape.h>
@@ -256,15 +257,7 @@ namespace grvl {
         /// Fades the component out, to transparent. See FadeTo().
         void FadeOut(uint32_t milliseconds, const Event& onEnd = {}, uint32_t delay = 0);
 
-        bool IsFading() const { return fading; }
-
-        /// Ends the fades that are over, triggering their end events, called
-        /// by the Manager on every main loop iteration.
-        static void UpdateFades();
-
-        /// @return Whether there is any fade in progress, i.e. whether the next
-        /// frames will be different.
-        static bool AnyFades();
+        bool IsFading() const { return opacity.IsRunning(); }
 
         void AddMetadata(std::string key, std::string value);
         const char* GetMetadata(const char* key);
@@ -361,14 +354,7 @@ namespace grvl {
 
         bool Visible { true };
 
-        // Opacity, or with a fade in progress: the opacity at its start
-        float Opacity { 1.0f };
-        bool fading { false };
-        float fadeTarget { 1.0f };
-        uint64_t fadeStart { 0 };
-        uint32_t fadeDuration { 0 };
-        Event onFadeEnd {};
-        void StopFade();
+        Transition opacity { 1.0f };
 
         std::unordered_map<std::string, std::string> metadata;
 

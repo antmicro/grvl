@@ -17,6 +17,7 @@
 #include <grvl/JSEngine.h>
 #include <grvl/Manager.h>
 #include <grvl/ParsingUtils.h>
+#include <grvl/Transition.h>
 #include <grvl/XMLPreprocessor.h>
 
 #include <cassert>
@@ -645,7 +646,7 @@ namespace grvl {
             || timeoutedPopupMode
             || TouchEvent.GetState() != Touch::Idle
             || compositor->InhibitionRequested()
-            || Component::AnyFades();
+            || Transition::AnyRunning();
     }
 
     Manager& Manager::AddFontToFontContainer(const std::string& name, Font* font)
@@ -1827,8 +1828,9 @@ namespace grvl {
             }
         }
 
-        // end the fades that are over, queuing their end events
-        Component::UpdateFades();
+        // end the transitions (e.g. fades) that are over, queuing their end
+        // events
+        Transition::UpdateAll();
 
         // process events
         ProcessEvents();

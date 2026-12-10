@@ -100,7 +100,7 @@ namespace grvl {
         , childDroppedTouch { other.childDroppedTouch }
         , previousResponse { other.previousResponse }
         , Visible { other.Visible }
-        , Opacity { other.GetOpacity() }
+        , opacity { other.opacity }
         , BorderColor { other.BorderColor }
         , BorderType { other.BorderType }
         , BorderArcRadius { other.BorderArcRadius }
@@ -136,7 +136,7 @@ namespace grvl {
         childDroppedTouch = other.childDroppedTouch;
         previousResponse = other.previousResponse;
         Visible = other.Visible;
-        SetOpacity(other.GetOpacity());
+        opacity = other.opacity;
         BorderColor = other.BorderColor;
         BorderType = other.BorderType;
         BorderArcRadius = other.BorderArcRadius;
@@ -156,7 +156,6 @@ namespace grvl {
 
     Component::~Component()
     {
-        StopFade();
         if(JavascriptObject != nullptr) {
             JSEngine::ForgetObject(JavascriptObject);
         }
@@ -638,70 +637,19 @@ namespace grvl {
         jsObjectBuilder.AttachMemberFunction("GetMetadata", Component::JSGetMetadataWrapper, 1);
     }
 
-    // Components with a fade in progress. Never freed, so that components
-    // destroyed at exit can still remove themselves.
-    static std::vector<Component*>& FadingComponents()
+    void Component::SetOpacity(float value)
     {
-        static auto* components = new std::vector<Component*>();
-        return *components;
-    }
-
-    static uint64_t Now()
-    {
-        return grvl::Callbacks()->get_timestamp();
-    }
-
-    void Component::StopFade()
-    {
-        if(!fading) {
-            return;
-        }
-        fading = false;
-        auto& components = FadingComponents();
-        components.erase(std::remove(components.begin(), components.end(), this), components.end());
-    }
-
-    void Component::SetOpacity(float opacity)
-    {
-        StopFade();
-        Opacity = std::clamp(opacity, 0.0f, 1.0f);
+        opacity.Set(std::clamp(value, 0.0f, 1.0f));
     }
 
     float Component::GetOpacity() const
     {
-        if(!fading) {
-            return Opacity;
-        }
-
-        const uint64_t now = Now();
-        if(now <= fadeStart) {
-            return Opacity; // delayed, not started yet
-        }
-        const uint64_t elapsed = now - fadeStart;
-        if(elapsed >= fadeDuration) {
-            return fadeTarget;
-        }
-
-        float progress = static_cast<float>(elapsed) / fadeDuration;
-        progress = progress * progress * (3.0f - 2.0f * progress); // ease in and out
-        return Opacity + (fadeTarget - Opacity) * progress;
+        return opacity.Get();
     }
 
-    void Component::FadeTo(float opacity, uint32_t milliseconds, const Event& onEnd, uint32_t delay)
+    void Component::FadeTo(float value, uint32_t milliseconds, const Event& onEnd, uint32_t delay)
     {
-        // start from wherever a fade in progress got to
-        SetOpacity(GetOpacity());
-
-        fadeTarget = std::clamp(opacity, 0.0f, 1.0f);
-        fadeStart = Now() + delay;
-        fadeDuration = milliseconds;
-        onFadeEnd = onEnd;
-        onFadeEnd.SetSenderPointer(this);
-
-        // even a fade with no duration ends in UpdateFades(), so that the end
-        // event is always triggered the same way
-        fading = true;
-        FadingComponents().push_back(this);
+        opacity.To(std::clamp(value, 0.0f, 1.0f), milliseconds, onEnd, delay, this);
     }
 
     void Component::FadeIn(uint32_t milliseconds, const Event& onEnd, uint32_t delay)
@@ -714,44 +662,22 @@ namespace grvl {
         FadeTo(0.0f, milliseconds, onEnd, delay);
     }
 
-    void Component::UpdateFades()
-    {
-        const uint64_t now = Now();
-        // copied, as ending a fade can start another one
-        const std::vector<Component*> components = FadingComponents();
-
-        for(Component* component : components) {
-            if(!component->fading || now < component->fadeStart + component->fadeDuration) {
-                continue;
-            }
-            component->SetOpacity(component->fadeTarget);
-            if(component->onFadeEnd.IsSet()) {
-                Manager::GetInstance().GetEventsQueueInstance().push(&component->onFadeEnd);
-            }
-        }
-    }
-
-    bool Component::AnyFades()
-    {
-        return !FadingComponents().empty();
-    }
-
     void Component::Render(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
     {
         if(!Visible) {
             return;
         }
 
-        if(fading) {
+        if(opacity.IsRunning()) {
             compositor.InhibitInactivityThrottling();
         }
 
-        const float opacity = GetOpacity();
-        if(opacity >= 1.0f) {
+        const float currentOpacity = GetOpacity();
+        if(currentOpacity >= 1.0f) {
             Draw(compositor, ParentRenderX, ParentRenderY);
             return;
         }
-        if(opacity <= 0.0f) {
+        if(currentOpacity <= 0.0f) {
             return;
         }
 
@@ -759,7 +685,7 @@ namespace grvl {
         const int32_t y = ParentRenderY + Y;
         compositor.EnqueueOpacityLayer({ x, y, x + Width, y + Height });
         Draw(compositor, ParentRenderX, ParentRenderY);
-        compositor.EnqueueOpacityLayerEnd(opacity);
+        compositor.EnqueueOpacityLayerEnd(currentOpacity);
     }
 
     // JS: FadeIn(milliseconds[, onEnd][, delay]), FadeOut(milliseconds[,
