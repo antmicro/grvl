@@ -1,5 +1,8 @@
 if(CONFIG_GRVL)
   set(GRVL_ZEPHYR ON)
+  if(CONFIG_GRVL_APNG)
+    set(GRVL_APNG ON)
+  endif()
   add_subdirectory(${ZEPHYR_GRVL_MODULE_DIR} ${CMAKE_CURRENT_BINARY_DIR}/build)
 
   target_compile_options(

@@ -22,6 +22,10 @@
 #include <grvl/Painter.h>
 #include <grvl/grvl.h>
 
+#ifdef GRVL_APNG_SUPPORT
+#include "Apng.h"
+#endif
+
 // save on binary size
 #define STBI_ONLY_JPEG
 #define STBI_ONLY_PNG
@@ -62,17 +66,28 @@ namespace grvl {
 
         int* gifDelays = nullptr;
         int gifFrames = 0;
-        this->data = stbi_load_gif_from_memory(
-            reinterpret_cast<const stbi_uc*>(fileData.data()),
-            static_cast<int>(fileData.size()),
-            &gifDelays,
-            &width,
-            &height,
-            &gifFrames,
-            &file_channels,
-            channels);
-
+#ifdef GRVL_APNG_SUPPORT
+        std::vector<uint32_t> apngDelays;
+        if(channels == 4) {
+            this->data = LoadApng(reinterpret_cast<const uint8_t*>(fileData.data()), fileData.size(), &width, &height, &gifFrames, &apngDelays);
+        }
         if(this->data) {
+            this->frames = gifFrames;
+            for(uint32_t delay : apngDelays) {
+                frameDurations.push_back(delay > 0 ? delay : 100);
+            }
+            file_channels = 4;
+        } else
+#endif
+            if((this->data = stbi_load_gif_from_memory(
+                    reinterpret_cast<const stbi_uc*>(fileData.data()),
+                    static_cast<int>(fileData.size()),
+                    &gifDelays,
+                    &width,
+                    &height,
+                    &gifFrames,
+                    &file_channels,
+                    channels))) {
             this->frames = gifFrames;
             frameDurations.reserve(gifFrames);
             for(int frame = 0; frame < gifFrames; ++frame) {

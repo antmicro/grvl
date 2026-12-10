@@ -71,6 +71,10 @@ if(GRVL_LINUX_DESKTOP)
   message(STATUS "GRVL Desktop Linux support ENABLED")
 endif()
 
+if(NOT GRVL_APNG)
+  list(REMOVE_ITEM sources "${CMAKE_CURRENT_SOURCE_DIR}/src/Apng.cpp")
+endif()
+
 if(GRVL_ZEPHYR)
   list(APPEND sources "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/ZephyrApp.cpp")
   list(APPEND sources "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/Dma2d.cpp")
@@ -90,6 +94,11 @@ endif()
 
 if(GRVL_ZEPHYR)
   target_compile_definitions(grvl PUBLIC GRVL_ZEPHYR_SUPPORT)
+endif()
+
+if(GRVL_APNG)
+  target_compile_definitions(grvl PUBLIC GRVL_APNG_SUPPORT)
+  message(STATUS "GRVL APNG support ENABLED")
 endif()
 
 set_target_properties(grvl PROPERTIES CXX_STANDARD 17

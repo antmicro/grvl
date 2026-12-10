@@ -7,6 +7,13 @@ config GRVL
         for creating rich, modern, animated graphical user interfaces,
         developed for use on constrained devices like MCUs.
 
+config GRVL_APNG
+    bool "Animated PNG (APNG) support"
+    default n
+    help
+        Load animated PNG files as animated images, with their frame
+        timing and full alpha. Adds the APNG decoder to the binary.
+
 config GRVL_HAS_STM32_DMA2D
     bool
     default y if HAS_STM32CUBE

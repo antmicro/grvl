@@ -6,6 +6,8 @@ option(GRVL_ZEPHYR "Enable ZephyrRTOS support" OFF)
 option(GRVL_LINUX_NATIVE "Enable Native Linux support" OFF)
 option(GRVL_LINUX_DESKTOP "Enable X11/Wayland Linux Desktop support" OFF)
 
+option(GRVL_APNG "Enable animated PNG (APNG) support" OFF)
+
 option(BUILD_DOCS "Build documentation" OFF)
 option(USE_SYSTEM_LIBRARIES "Use system provided libraries" OFF)
 
