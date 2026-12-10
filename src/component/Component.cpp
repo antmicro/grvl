@@ -653,15 +653,20 @@ namespace grvl {
         return 1;
     }
 
+    uint32_t Component::GetBorderRenderColor() const
+    {
+        if(State == On || State == Pressed || State == OnAndSelected) {
+            return ActiveBorderColor;
+        }
+        if(State == Off || State == Released || State == OffAndSelected) {
+            return BorderColor;
+        }
+        return 0;
+    }
+
     void Component::DrawBorderIfNecessary(Painter& painter, int32_t StartX, int32_t StartY, int32_t BorderWidth, int32_t BorderHeight)
     {
-        uint32_t tempBorderColor = 0;
-
-        if(State == On || State == Pressed || State == OnAndSelected) {
-            tempBorderColor = ActiveBorderColor;
-        } else if(State == Off || State == Released || State == OffAndSelected) {
-            tempBorderColor = BorderColor;
-        }
+        const uint32_t tempBorderColor = GetBorderRenderColor();
 
         switch(BorderType) {
             case BorderTypeBits::BOX: {

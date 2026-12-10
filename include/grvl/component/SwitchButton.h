@@ -108,6 +108,7 @@ namespace grvl {
 
     protected:
         RenderColors GetRenderColors() const override;
+        uint32_t GetBorderRenderColor() const override;
         virtual void DrawActiveState(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY, int32_t RenderWidth, int32_t RenderHeight);
         virtual void DrawInactiveState(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY, int32_t RenderWidth, int32_t RenderHeight);
 

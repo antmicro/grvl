@@ -308,6 +308,8 @@ namespace grvl {
         std::unordered_map<std::string, std::string> metadata;
 
         virtual void DrawBorderIfNecessary(Painter& painter, int32_t StartX, int32_t StartY, int32_t BorderWidth, int32_t BorderHeight);
+        /// @return Color DrawBorderIfNecessary() draws the border in, for the current state.
+        virtual uint32_t GetBorderRenderColor() const;
 
         uint32_t BorderColor { COLOR_ARGB8888_TRANSPARENT };
         uint32_t ActiveBorderColor { COLOR_ARGB8888_TRANSPARENT };

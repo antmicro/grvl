@@ -99,11 +99,29 @@ namespace grvl {
 
     Button::RenderColors SwitchButton::GetRenderColors() const
     {
-        // Keep the latched appearance independent of the transient pressed state.
-        if(!showStateIndicator && switchState && State != On && State != Pressed && State != OnAndSelected) {
+        if(showStateIndicator) {
+            return Button::GetRenderColors();
+        }
+        // Pressed: the usual press feedback
+        if(State == On || State == Pressed || State == OnAndSelected) {
+            return { ActiveBackgroundColor, ActiveTextColor, ActiveIcoColor };
+        }
+        // Otherwise the switch state, also when focused: unlike a Button, a
+        // toggle can't show focus with its active colors, an OFF toggle would
+        // look ON (see GetBorderRenderColor())
+        if(switchState) {
             return { GetSwitchOnBackgroundColor(), GetSwitchOnTextColor(), GetSwitchOnIcoColor() };
         }
-        return Button::GetRenderColors();
+        return { BackgroundColor, TextColor, IcoColor };
+    }
+
+    uint32_t SwitchButton::GetBorderRenderColor() const
+    {
+        // A focused toggle shows its focus with the active border instead
+        if(!showStateIndicator && isFocused) {
+            return ActiveBorderColor;
+        }
+        return Button::GetBorderRenderColor();
     }
 
     void SwitchButton::DrawActiveState(Painter& painter, int32_t RenderX, int32_t RenderY, int32_t RenderWidth, int32_t RenderHeight)
