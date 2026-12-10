@@ -80,6 +80,10 @@ namespace grvl {
 
     void Label::Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
     {
+        if(!Visible || Width <= 0 || Height <= 0) {
+            return;
+        }
+
         if(rastState == nullptr) {
             rastState = compositor.CreateState(
                 ParentRenderX + X, ParentRenderY + Y, Width, Height, Format::ARGB8888);
