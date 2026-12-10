@@ -70,3 +70,32 @@ TEST_CASE("Compositor clips states in a different format than the framebuffer", 
     REQUIRE(ReadPixel(compositor, Format::RGB565, width, 0, 0) == ConvertColorFormat(colors[2], Format::ARGB8888, Format::RGB565));
     REQUIRE(ReadPixel(compositor, Format::RGB565, width, 1, 0) == ConvertColorFormat(colors[3], Format::ARGB8888, Format::RGB565));
 }
+
+TEST_CASE("Compositor blends semi-transparent single color states", "[compositor]")
+{
+    CompositorEnvironment environment;
+    constexpr int width = 4;
+    constexpr int height = 3;
+    SoftwareCompositor compositor(width, height, Format::XRGB8888);
+
+    auto background = compositor.CreateState(0, 0, width, height, 0xFFFFFFFFu);
+    auto transparent = compositor.CreateState(0, 0, width, height, 0x00000000u);
+    auto shade = compositor.CreateState(1, 1, 2, 1, 0x80000000u);
+    compositor.Enqueue(*background);
+    compositor.Enqueue(*transparent);
+    compositor.Enqueue(*shade);
+    compositor.WaitForQueue();
+
+    for(int y = 0; y < height; ++y) {
+        for(int x = 0; x < width; ++x) {
+            INFO("pixel " << x << "," << y);
+            const uint32_t pixel = ReadPixel(compositor, Format::XRGB8888, width, x, y) & 0x00FFFFFF;
+            if(y == 1 && (x == 1 || x == 2)) {
+                // Half white, half black
+                REQUIRE(pixel == 0x007F7F7F);
+            } else {
+                REQUIRE(pixel == 0x00FFFFFF);
+            }
+        }
+    }
+}

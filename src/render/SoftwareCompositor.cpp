@@ -145,7 +145,22 @@ namespace grvl {
         const uintptr_t outPositionOffset = (curBounds.startY * width + curBounds.startX) * GetFormatStride(format);
         const uintptr_t inPositionOffset = ((curBounds.startY - swState.GetY()) * swState.GetWidth() + curBounds.startX - swState.GetX()) * GetFormatStride(swState.GetFormat());
 
-        if(swState.IsSingleColor()) {
+        if(swState.IsSingleColor() && (swState.GetSingleColor() >> 24) == 0) {
+            return;
+        }
+
+        if(swState.IsSingleColor() && (swState.GetSingleColor() >> 24) != 0xFF) {
+            // The fill callback can't blend, so blend a row of the color line by line
+            blendRow.assign(curBounds.Width(), swState.GetSingleColor());
+            for(int32_t row = 0; row < curBounds.Height(); ++row) {
+                const uintptr_t out = reinterpret_cast<uintptr_t>(GetFramebufferPointer(0)) + outPositionOffset
+                    + static_cast<uintptr_t>(row) * width * GetFormatStride(format);
+                grvl::Callbacks()->blit(
+                    reinterpret_cast<uintptr_t>(blendRow.data()), out, out,
+                    curBounds.Width(), 1, 0, 0, 0,
+                    Format::ARGB8888, format, format, 0);
+            }
+        } else if(swState.IsSingleColor()) {
             grvl::Callbacks()->fill(
                 reinterpret_cast<uintptr_t>(GetFramebufferPointer(0)) + outPositionOffset,
                 curBounds.Width(),

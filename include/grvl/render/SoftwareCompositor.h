@@ -22,6 +22,7 @@
 #include <memory>
 #include <queue>
 #include <variant>
+#include <vector>
 
 namespace grvl {
     class SoftwareCompositor final : public Compositor {
@@ -99,6 +100,7 @@ namespace grvl {
             std::array<uint8_t*, 2>> // or not owned.
             framebuffers { std::array<uint8_t*, 2> {} };
         std::unique_ptr<SoftwareRasterizer> framebufferPainter { nullptr };
+        std::vector<uint32_t> blendRow; // A row of a semi-transparent single color state
     };
 } // namespace grvl
 
