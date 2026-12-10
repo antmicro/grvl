@@ -149,8 +149,32 @@ namespace grvl {
 
         bool IsAnimated() const
         {
-            return frames > 1 && frameDurations.size() == static_cast<size_t>(frames);
+            return frames > 1 && (frameRate > 0 || frameDurations.size() == static_cast<size_t>(frames));
         }
+
+        /// Plays the frames at a fixed rate, in place of their own durations
+        /// (e.g. the GIF frame delays, which are whole centiseconds, so can't
+        /// be 1/60 s). 0 goes back to the frame durations.
+        void SetFrameRate(uint32_t framesPerSecond)
+        {
+            frameRate = framesPerSecond;
+        }
+
+        /// @return Fixed rate the frames are played at, 0 if they are played
+        /// with their own durations.
+        uint32_t GetFrameRate() const
+        {
+            return frameRate;
+        }
+
+        /// @return Frame shown the given time in milliseconds into the
+        /// animation. Past its end: the first frame again when looping,
+        /// otherwise the last one, with over set (if given).
+        uint32_t GetFrameAt(uint64_t milliseconds, bool loop, bool* over = nullptr) const;
+
+        /// @return Time in milliseconds into the animation the given frame
+        /// starts at, so that GetFrameAt() then gives that frame.
+        uint64_t GetFrameStart(uint32_t frame) const;
 
         uint32_t GetFrameDuration(uint32_t frame) const
         {
@@ -185,6 +209,7 @@ namespace grvl {
         uint32_t frames = 0;
         Format format = Format::ARGB8888;
         std::vector<uint32_t> frameDurations;
+        uint32_t frameRate = 0;
         bool rotated = false;
     };
 

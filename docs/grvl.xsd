@@ -267,6 +267,8 @@
             <xs:complexContent>
                 <xs:extension base="componentType">
                     <xs:attribute name="contentId" type="idType" />
+                    <xs:attribute name="animationEnabled" type="xs:boolean" />
+                    <xs:attribute name="animationLoop" type="xs:boolean" />
                 </xs:extension>
             </xs:complexContent>
         </xs:complexType>

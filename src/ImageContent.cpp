@@ -160,6 +160,7 @@ namespace grvl {
         format = other.format;
         rotated = other.rotated;
         frameDurations = other.frameDurations;
+        frameRate = other.frameRate;
     }
 
     ImageContent& ImageContent::operator=(const ImageContent& other)
@@ -182,6 +183,7 @@ namespace grvl {
         format = other.format;
         rotated = other.rotated;
         frameDurations = other.frameDurations;
+        frameRate = other.frameRate;
 
         return *this;
     }
@@ -231,10 +233,75 @@ namespace grvl {
         memset(begin, value, size);
     }
 
+    uint32_t ImageContent::GetFrameAt(uint64_t milliseconds, bool loop, bool* over) const
+    {
+        if(over) {
+            *over = false;
+        }
+        if(!IsAnimated()) {
+            return 0;
+        }
+
+        if(frameRate > 0) {
+            // counted from the start, not frame by frame, so that frames of
+            // a fractional duration (1000 / 60 ms) don't drift
+            const uint64_t frame = milliseconds * frameRate / 1000;
+            if(frame < frames) {
+                return frame;
+            }
+            if(loop) {
+                return frame % frames;
+            }
+            if(over) {
+                *over = true;
+            }
+            return frames - 1;
+        }
+
+        uint64_t total = 0;
+        for(uint32_t duration : frameDurations) {
+            total += duration;
+        }
+        if(total == 0) {
+            return 0;
+        }
+        if(milliseconds >= total) {
+            if(!loop) {
+                if(over) {
+                    *over = true;
+                }
+                return frames - 1;
+            }
+            milliseconds %= total;
+        }
+        for(uint32_t frame = 0; frame < frames; ++frame) {
+            if(milliseconds < frameDurations[frame]) {
+                return frame;
+            }
+            milliseconds -= frameDurations[frame];
+        }
+        return frames - 1;
+    }
+
+    uint64_t ImageContent::GetFrameStart(uint32_t frame) const
+    {
+        if(frameRate > 0) {
+            // rounded up: rounded down, it could still be the previous frame
+            return (static_cast<uint64_t>(frame) * 1000 + frameRate - 1) / frameRate;
+        }
+
+        uint64_t start = 0;
+        for(uint32_t i = 0; i < frame && i < frameDurations.size(); ++i) {
+            start += frameDurations[i];
+        }
+        return start;
+    }
+
     ImageContent* ImageContent::Resize(int width, int height) const
     {
         ImageContent* target = new ImageContent(width, height, frames, format);
         target->frameDurations = frameDurations;
+        target->frameRate = frameRate;
 
         for(int i = 0; i < frames; i++) {
             target->Blit(0, 0, i, this, i);

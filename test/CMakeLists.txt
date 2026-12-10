@@ -21,6 +21,7 @@ add_executable(tests
     compositor.cpp
     opacity.cpp
     progress_bar.cpp
+    image_animation.cpp
 )
 
 target_link_libraries(tests PRIVATE grvl Catch2::Catch2WithMain)
