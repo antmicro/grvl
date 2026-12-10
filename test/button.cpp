@@ -6,6 +6,7 @@
 #include <grvl/JSEngine.h>
 #include <grvl/Manager.h>
 #include <grvl/grvl.h>
+#include <grvl/render/SoftwareCompositor.h>
 #include <grvl/render/SoftwareRasterizer.h>
 
 #include <array>
@@ -232,11 +233,8 @@ TEST_CASE("SwitchButton toggle mode shares the Button renderer", "[component][sw
     constexpr int height = 40;
     std::array<uint32_t, width * height> pixels {};
     {
-        SoftwareRasterizer painter;
-        painter.SetRotation(false);
-        painter.SetDisplaySize(width, height);
-        painter.CreateFramebuffersCollection(Format::ARGB8888, pixels.data(), pixels.data());
-        painter.InitFramebuffersCollection();
+        SoftwareCompositor compositor(width, height, Format::ARGB8888,
+                                      { reinterpret_cast<uint8_t*>(pixels.data()), reinterpret_cast<uint8_t*>(pixels.data()) });
 
         for(auto alignment : { HorizontalAlignment::Left, HorizontalAlignment::Center, HorizontalAlignment::Right }) {
             button->SetContentAlignment(alignment);
@@ -249,8 +247,9 @@ TEST_CASE("SwitchButton toggle mode shares the Button renderer", "[component][sw
                 button->SetTextColor(state ? 0xFF00FF00 : 0xFFFFFFFF);
 
                 pixels.fill(0);
-                button->Draw(painter, 0, 0);
-                toggle->Draw(painter, 0, 0);
+                button->Draw(compositor, 0, 0);
+                toggle->Draw(compositor, 0, 0);
+                compositor.WaitForQueue();
 
                 int imagePixels = 0;
                 int textPixels = 0;
@@ -302,16 +301,14 @@ TEST_CASE("SwitchButton toggle mode keeps focus and switch state apart", "[compo
     constexpr int width = 40;
     constexpr int height = 20;
     std::array<uint32_t, width * height> pixels {};
-    SoftwareRasterizer painter;
-    painter.SetRotation(false);
-    painter.SetDisplaySize(width, height);
-    painter.CreateFramebuffersCollection(Format::ARGB8888, pixels.data(), pixels.data());
-    painter.InitFramebuffersCollection();
+    SoftwareCompositor compositor(width, height, Format::ARGB8888,
+                                  { reinterpret_cast<uint8_t*>(pixels.data()), reinterpret_cast<uint8_t*>(pixels.data()) });
 
     // Returns { border, background }
     const auto draw = [&]() {
         pixels.fill(0);
-        toggle->Draw(painter, 0, 0);
+        toggle->Draw(compositor, 0, 0);
+        compositor.WaitForQueue();
         return std::make_pair(pixels[0], pixels[(height / 2) * width + width / 2]);
     };
 
