@@ -216,7 +216,9 @@ namespace grvl {
         virtual void CheckPlacement();
         virtual void ClearTouch();
 
-        virtual void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) { }
+        /// Enqueue the component's states to the compositor. Pure, so that a component still written for the
+        /// old Draw(Painter&) fails to build instead of silently not being drawn.
+        virtual void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) = 0;
         virtual void Redraw(Painter& painter, int32_t x, int32_t y) { }
 
         void AddMetadata(std::string key, std::string value);
