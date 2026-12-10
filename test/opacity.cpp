@@ -7,6 +7,7 @@
 #include <grvl/grvl.h>
 #include <grvl/render/SoftwareCompositor.h>
 
+#include <cmath>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -121,6 +122,52 @@ TEST_CASE("Opacity layers nest", "[compositor][opacity]")
     REQUIRE(environment.Pixel(4, 4) == white);
     REQUIRE(environment.Pixel(12, 12) == white);
     REQUIRE(environment.Pixel(20, 4) == black);
+}
+
+TEST_CASE("Opacity layer leaves alone what its items don't draw on", "[compositor][opacity]")
+{
+    CompositorEnvironment environment;
+    auto& compositor = environment.compositor;
+
+    // a pattern under a layer much larger than what is drawn in it
+    environment.Start();
+    for(int x = 0; x < 32; x += 2) {
+        environment.Fill(x, 0, 1, 16, red);
+    }
+    compositor.EnqueueOpacityLayer({ 0, 0, 32, 16 });
+    environment.Fill(5, 4, 8, 8, white);
+    // clipped away entirely, it doesn't count
+    compositor.EnqueueDrawingBound({ 0, 0, 0, 0 });
+    environment.Fill(20, 0, 4, 4, white);
+    compositor.EnqueueDrawingBoundPop();
+    compositor.EnqueueOpacityLayerEnd(0.5f);
+    compositor.WaitForQueue();
+
+    REQUIRE(environment.Pixel(5, 4) == halfWhite);
+    REQUIRE(environment.Pixel(6, 4) == 0xFFFF7F7F); // white over red
+    REQUIRE(environment.Pixel(11, 11) == halfWhite);
+    REQUIRE(environment.Pixel(4, 4) == red);
+    REQUIRE(environment.Pixel(13, 4) == black);
+    REQUIRE(environment.Pixel(20, 0) == red);
+    REQUIRE(environment.Pixel(21, 0) == black);
+}
+
+TEST_CASE("Opacity layer counts what its nested layers draw", "[compositor][opacity]")
+{
+    CompositorEnvironment environment;
+    auto& compositor = environment.compositor;
+
+    environment.Start();
+    compositor.EnqueueOpacityLayer({ 0, 0, 32, 16 });
+    compositor.EnqueueOpacityLayer({ 0, 0, 32, 16 });
+    environment.Fill(4, 4, 4, 4, white);
+    compositor.EnqueueOpacityLayerEnd(1.0f);
+    compositor.EnqueueOpacityLayerEnd(0.5f);
+    compositor.WaitForQueue();
+
+    REQUIRE(environment.Pixel(4, 4) == halfWhite);
+    REQUIRE(environment.Pixel(7, 7) == halfWhite);
+    REQUIRE(environment.Pixel(8, 8) == black);
 }
 
 namespace {

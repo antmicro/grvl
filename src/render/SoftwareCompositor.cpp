@@ -49,27 +49,27 @@ namespace grvl {
 
     void SoftwareCompositor::Enqueue(const RasterizerState& state)
     {
-        queue.push(state);
+        queue.push_back(state);
     }
 
     void SoftwareCompositor::EnqueueDrawingBound(const DrawingBound& bound)
     {
-        queue.push(bound);
+        queue.push_back(bound);
     }
 
     void SoftwareCompositor::EnqueueDrawingBoundPop()
     {
-        queue.push(DrawingBoundPop {});
+        queue.push_back(DrawingBoundPop {});
     }
 
     void SoftwareCompositor::EnqueueOpacityLayer(const DrawingBound& bound)
     {
-        queue.push(OpacityLayerStart { bound });
+        queue.push_back(OpacityLayerStart { bound });
     }
 
     void SoftwareCompositor::EnqueueOpacityLayerEnd(float opacity)
     {
-        queue.push(OpacityLayerEnd { opacity });
+        queue.push_back(OpacityLayerEnd { opacity });
     }
 
     void SoftwareCompositor::WaitForQueue()
@@ -172,7 +172,7 @@ namespace grvl {
             EndOpacityLayer(std::get<OpacityLayerEnd>(item).opacity);
         }
 
-        queue.pop();
+        queue.pop_front();
     }
 
     void SoftwareCompositor::ProcessRasterizerState(const RasterizerState& state)
@@ -237,6 +237,45 @@ namespace grvl {
         }
     }
 
+    Compositor::DrawingBound SoftwareCompositor::OpacityLayerDrawnArea() const
+    {
+        // The union of the queued states up to the end of the layer. Their clipping is left out, it can only make
+        // what they draw smaller.
+        DrawingBound area { 0, 0, 0, 0 };
+        bool empty = true;
+        int depth = 0;
+        for(auto item = queue.begin() + 1; item != queue.end(); ++item) {
+            if(std::holds_alternative<OpacityLayerStart>(*item)) {
+                depth++;
+            } else if(std::holds_alternative<OpacityLayerEnd>(*item)) {
+                if(depth-- == 0) {
+                    break;
+                }
+            } else if(std::holds_alternative<std::reference_wrapper<const RasterizerState>>(*item)) {
+                const auto* swState = dynamic_cast<const SoftwareRasterizerState*>(
+                    &std::get<std::reference_wrapper<const RasterizerState>>(*item).get());
+                if(swState == nullptr) {
+                    continue;
+                }
+                const SoftwareRasterizerState& state = *swState;
+                if(state.GetWidth() <= 0 || state.GetHeight() <= 0
+                   || (state.IsSingleColor() && (state.GetSingleColor() >> 24) == 0)) {
+                    continue;
+                }
+                const DrawingBound stateArea { state.GetX(), state.GetY(), state.GetX() + state.GetWidth(),
+                                               state.GetY() + state.GetHeight() };
+                if(empty) {
+                    area = stateArea;
+                    empty = false;
+                } else {
+                    area = { std::min(area.startX, stateArea.startX), std::min(area.startY, stateArea.startY),
+                             std::max(area.endX, stateArea.endX), std::max(area.endY, stateArea.endY) };
+                }
+            }
+        }
+        return area;
+    }
+
     void SoftwareCompositor::StartOpacityLayer(const DrawingBound& bound)
     {
         boundsStack.push(BoundsStackTop().intersection(bound));
@@ -245,7 +284,9 @@ namespace grvl {
             layers.resize(openLayers + 1);
         }
         OpacityLayer& layer = layers[openLayers++];
-        layer.bound = BoundsStackTop();
+        // Nothing changes outside of what the layer's states draw on, so it only needs to be blended there. Often
+        // a much smaller area, e.g. for a container larger than its content.
+        layer.bound = BoundsStackTop().intersection(OpacityLayerDrawnArea());
         if(!layer.bound.Valid()) {
             layer.background.clear();
             return;
