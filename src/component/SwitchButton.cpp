@@ -93,6 +93,12 @@ namespace grvl {
 
     void SwitchButton::Redraw(Painter& rasterizer, int32_t x, int32_t y)
     {
+        // Button::Draw() calls this for a toggle too
+        if(!showStateIndicator) {
+            Button::Redraw(rasterizer, x, y);
+            return;
+        }
+
         if(!Visible || Width <= 0 || Height <= 0) {
             return;
         }
