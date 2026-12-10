@@ -73,6 +73,9 @@ namespace grvl {
         [[nodiscard]] virtual std::unique_ptr<RasterizerState> CreateState(
             uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t color)
             = 0;
+        /// Queue a state to be drawn by WaitForQueue(). Only a reference is queued: the state is read when the queue
+        /// is drawn, so it must stay alive and unchanged until then. Don't destroy or replace a state already queued
+        /// this frame, and don't queue one state twice at different positions, as both would be drawn at the last.
         virtual void Enqueue(const RasterizerState& state) = 0;
         virtual void EnqueueDrawingBound(const DrawingBound& bound) = 0;
         virtual void EnqueueDrawingBoundPop() = 0;
