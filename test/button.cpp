@@ -273,3 +273,119 @@ TEST_CASE("SwitchButton toggle mode shares the Button renderer", "[component][sw
     }
     grvl::grvl::Destroy();
 }
+
+TEST_CASE("SwitchButton toggle mode keeps focus and switch state apart", "[component][switch]")
+{
+    gui_callbacks_t callbacks {};
+    grvl::grvl::Init(&callbacks);
+    Manager::Initialize(40, 20, 4, false);
+    Manager& manager = Manager::GetInstance();
+
+    REQUIRE(manager.BuildFromXMLString(R"XML(
+        <doc>
+            <stylesheet></stylesheet>
+            <customView id="home">
+                <SwitchButton id="toggle" x="0" y="0" width="40" height="20"
+                    showStateIndicator="false"
+                    backgroundColor="#FF303030" activeBackgroundColor="#FF505050"
+                    switchOnBackgroundColor="#FF123456"
+                    borderType="box" borderColor="#FF111111" activeBorderColor="#FFEEEEEE" />
+            </customView>
+        </doc>
+    )XML") != -1);
+    manager.InitializationFinished();
+    manager.SetActiveScreen("home", 0);
+
+    auto* toggle = dynamic_cast<SwitchButton*>(manager.FindElementInTheActiveScreenById("toggle"));
+    REQUIRE(toggle != nullptr);
+
+    constexpr int width = 40;
+    constexpr int height = 20;
+    std::array<uint32_t, width * height> pixels {};
+    SoftwareRasterizer painter;
+    painter.SetRotation(false);
+    painter.SetDisplaySize(width, height);
+    painter.CreateFramebuffersCollection(Format::ARGB8888, pixels.data(), pixels.data());
+    painter.InitFramebuffersCollection();
+
+    // Returns { border, background }
+    const auto draw = [&]() {
+        pixels.fill(0);
+        toggle->Draw(painter, 0, 0);
+        return std::make_pair(pixels[0], pixels[(height / 2) * width + width / 2]);
+    };
+
+    struct Case {
+        bool on;
+        bool focused;
+        bool pressed;
+        uint32_t border;
+        uint32_t background;
+    };
+    for(const auto& c : {
+            // Focus shows on the border only, the background keeps the switch state
+            Case { false, false, false, 0xFF111111, 0xFF303030 },
+            Case { false, true, false, 0xFFEEEEEE, 0xFF303030 },
+            Case { true, false, false, 0xFF111111, 0xFF123456 },
+            Case { true, true, false, 0xFFEEEEEE, 0xFF123456 },
+            // Pressing shows the active colors, whatever the switch state
+            Case { false, false, true, 0xFFEEEEEE, 0xFF505050 },
+            Case { true, false, true, 0xFFEEEEEE, 0xFF505050 },
+        }) {
+        toggle->SetSwitchState(c.on);
+        toggle->SetIsFocused(c.focused);
+        toggle->SetState(c.pressed ? Component::Pressed : Component::Released);
+        const auto [border, background] = draw();
+        INFO("on " << c.on << ", focused " << c.focused << ", pressed " << c.pressed);
+        REQUIRE(border == c.border);
+        REQUIRE(background == c.background);
+    }
+
+    grvl::grvl::Destroy();
+}
+
+TEST_CASE("SwitchButton exposes its ON colors to JavaScript", "[component][switch]")
+{
+    gui_callbacks_t callbacks {};
+    grvl::grvl::Init(&callbacks);
+    Manager::Initialize(40, 20, 4, false);
+    Manager& manager = Manager::GetInstance();
+
+    REQUIRE(manager.BuildFromXMLString(R"XML(
+        <doc>
+            <stylesheet></stylesheet>
+            <customView id="home">
+                <SwitchButton id="toggle" x="0" y="0" width="40" height="20"
+                    showStateIndicator="false"
+                    activeBackgroundColor="#FF505050" activeTextColor="#FF606060" activeIcoColor="#FF707070" />
+            </customView>
+        </doc>
+    )XML") != -1);
+    manager.InitializationFinished();
+    manager.SetActiveScreen("home", 0);
+
+    auto* toggle = dynamic_cast<SwitchButton*>(manager.FindElementInTheActiveScreenById("toggle"));
+    REQUIRE(toggle != nullptr);
+
+    // Unset ON colors follow the active colors
+    REQUIRE(toggle->GetSwitchOnBackgroundColor() == 0xFF505050);
+    REQUIRE(toggle->GetSwitchOnTextColor() == 0xFF606060);
+    REQUIRE(toggle->GetSwitchOnIcoColor() == 0xFF707070);
+
+    JSEngine::AddGlobalFunction("Report", SimpleJavascriptCallback, 2);
+    const std::string code = R"JS(
+        var toggle = GetElementById("toggle");
+        Report(0, toggle.switchOnBackgroundColor == 0xFF505050 ? 1 : 0);
+        toggle.switchOnBackgroundColor = 0xFF123456;
+        toggle.switchOnTextColor = 0xFF00FF00;
+        toggle.switchOnIcoColor = 0xFF0000FF;
+    )JS";
+    last_callback = 0;
+    REQUIRE(JSEngine::LoadJavaScriptCode(code.c_str(), code.size()));
+    REQUIRE(last_callback == 1);
+    REQUIRE(toggle->GetSwitchOnBackgroundColor() == 0xFF123456);
+    REQUIRE(toggle->GetSwitchOnTextColor() == 0xFF00FF00);
+    REQUIRE(toggle->GetSwitchOnIcoColor() == 0xFF0000FF);
+
+    grvl::grvl::Destroy();
+}
