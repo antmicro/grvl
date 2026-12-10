@@ -296,8 +296,23 @@ namespace grvl {
         AddCallbackToContainer("ShowPopup", ShowPopupCallback);
     }
 
+    static std::unique_ptr<Compositor> MakeSoftwareCompositor(uint32_t width, uint32_t height, Format format, bool rotate90,
+                                                              void* framebuffer_1, void* framebuffer_2)
+    {
+        std::unique_ptr<SoftwareCompositor> compositor;
+        if(framebuffer_1 != nullptr && framebuffer_2 != nullptr) {
+            compositor = std::make_unique<SoftwareCompositor>(
+                width, height, format,
+                std::array<uint8_t*, 2> { static_cast<uint8_t*>(framebuffer_1), static_cast<uint8_t*>(framebuffer_2) });
+        } else {
+            compositor = std::make_unique<SoftwareCompositor>(width, height, format);
+        }
+        compositor->SetRotation(rotate90);
+        return compositor;
+    }
+
     Manager::Manager(uint32_t width, uint32_t height, Format format, bool rotate90, void* framebuffer_1, void* framebuffer_2)
-        : Manager(width, height, std::make_unique<SoftwareCompositor>(width, height, format))
+        : Manager(width, height, MakeSoftwareCompositor(width, height, format, rotate90, framebuffer_1, framebuffer_2))
     {
         Log(WARN, "Using a deprecated Manager constructor. SoftwareCompositor will be used.");
     }

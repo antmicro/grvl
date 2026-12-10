@@ -26,6 +26,7 @@
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <vector>
 
 using namespace grvl;
 
@@ -209,4 +210,41 @@ TEST_CASE("Rotated compositor shows the frame turned by 90 degrees", "[composito
             REQUIRE(shown[(width - 1 - x) * height + y] == expected[y * width + x]);
         }
     }
+}
+
+TEST_CASE("Deprecated Manager initialization uses the given framebuffers and rotation", "[compositor]")
+{
+    gui_callbacks_t callbacks {};
+    callbacks.set_layer_pointer = SetLayerPointer;
+    grvl::grvl::Init(&callbacks);
+
+    constexpr int width = 4;
+    constexpr int height = 2;
+    std::vector<uint32_t> framebuffers(width * height * 2, 0);
+    Manager::Initialize(width, height, 4, true, reinterpret_cast<uint8_t*>(framebuffers.data()));
+    Manager& manager = Manager::GetInstance();
+
+    REQUIRE(manager.BuildFromXMLString(R"XML(
+        <doc>
+            <stylesheet></stylesheet>
+            <customView id="home" backgroundColor="#FFFFFFFF">
+                <division x="0" y="0" width="1" height="1" backgroundColor="#FFFF0000" />
+            </customView>
+        </doc>
+    )XML") != -1);
+    manager.InitializationFinished();
+    manager.SetActiveScreen("home", 0);
+    manager.MainLoopIteration();
+
+    // The shown frame is one of the given framebuffers
+    const auto* first = framebuffers.data();
+    const auto* second = framebuffers.data() + width * height;
+    const auto* shown = reinterpret_cast<const uint32_t*>(shownFramebuffer);
+    REQUIRE((shown == first || shown == second));
+
+    // Rotated: logical (x, y) is at (width - 1 - x) * height + y
+    REQUIRE((shown[(width - 1) * height] & 0x00FFFFFF) == 0x00FF0000);
+    REQUIRE((shown[0] & 0x00FFFFFF) == 0x00FFFFFF);
+
+    grvl::grvl::Destroy();
 }
