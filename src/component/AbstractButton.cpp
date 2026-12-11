@@ -14,6 +14,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+#include "duk_config.h"
+#include "grvl/JSEngine.h"
 #include <grvl/Manager.h>
 #include <grvl/component/AbstractButton.h>
 
@@ -107,6 +109,28 @@ namespace grvl {
     {
         Component::PopulateJavaScriptObject(jsObjectBuilder);
         jsObjectBuilder.AddProperty("text", AbstractButton::JSGetTextWrapper, AbstractButton::JSSetTextWrapper);
+        jsObjectBuilder.AttachMemberFunction("SetImage", AbstractButton::JSSetImageWrapper, 1);
     }
 
+    duk_ret_t AbstractButton::JSSetImageWrapper(duk_context* ctx)
+    {
+        const char* contentId = duk_require_string(ctx, 0);
+
+        duk_push_this(ctx);
+        duk_get_prop_string(ctx, -1, JSEngine::C_OBJECT_POINTER_KEY);
+
+        auto* button = static_cast<AbstractButton*>(duk_to_pointer(ctx, -1));
+
+        if(button) {
+            Image image {};
+
+            if(contentId[0] != '\0') {
+                Manager::GetInstance().BindImageContentToImage(contentId, &image);
+            }
+
+            button->SetImage(image);
+        }
+
+        return JSEngine::NO_RETURN_VALUE;
+    }
 } /* namespace grvl */

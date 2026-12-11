@@ -17,6 +17,7 @@
 #ifndef GRVL_ABSTRACTBUTTON_H_
 #define GRVL_ABSTRACTBUTTON_H_
 
+#include "duk_config.h"
 #include <grvl/Font.h>
 #include <grvl/Painter.h>
 #include <grvl/component/Component.h>
@@ -56,6 +57,8 @@ namespace grvl {
 
         GENERATE_DUK_STRING_GETTER(AbstractButton, Text, GetText)
         GENERATE_DUK_STRING_SETTER(AbstractButton, Text, SetText)
+
+        static duk_ret_t JSSetImageWrapper(duk_context* ctx);
 
     protected:
         std::string Text {};
