@@ -23,7 +23,7 @@
             text="Toggle / image + text" font="normal" textColor="#FFB8C2CE" alignment="Left" />
         <SwitchButton id="image_toggle" x="300" y="196" width="240" height="60"
             showStateIndicator="false" state="false"
-            text="Signal" font="normal" image="signal"
+            text="Signal" font="normal" image="wifi"
             contentLayout="Inline" alignment="Left" padding="20" imageTextGap="12"
             backgroundColor="#FF303844" activeBackgroundColor="#FF505C6B" switchOnBackgroundColor="#FF2865C7"
             textColor="#FFFFFFFF" activeTextColor="#FFFFFFFF" switchOnTextColor="#FFFFFFFF"

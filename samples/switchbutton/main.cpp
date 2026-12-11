@@ -23,6 +23,7 @@ int main()
     auto ttf = std::make_shared<grvl::TrueTypeData>(SAMPLE_FONT_PATH);
     manager.AddFontToFontContainer("normal", new grvl::TrueTypeFont(ttf, 20));
     manager.AddImageContentToContainer("signal", new grvl::ImageContent(ROMFS_PATH "/images/signal.png"));
+    manager.AddImageContentToContainer("wifi", new grvl::ImageContent(ROMFS_PATH "/images/wifi.png"));
 
     grvl::JSEngine::AddGlobalFunction("Exit", [](duk_context*) -> duk_ret_t {
         std::exit(0);
