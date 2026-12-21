@@ -239,7 +239,6 @@ namespace grvl {
     void Graph::DrawBackgroundItems(Painter& painter, int32_t RenderX, int32_t RenderY, int32_t RenderWidth, int32_t RenderHeight)
     {
         painter.FillRectangle(RenderX, RenderY, RenderWidth, RenderHeight, BackgroundColor);
-        painter.AddBackgroundBlock(RenderY, RenderHeight, BackgroundColor);
         DrawBorderIfNecessary(painter, RenderX, RenderY, RenderWidth, RenderHeight);
     }
 
@@ -251,7 +250,7 @@ namespace grvl {
 
         int interval = RenderWidth / (graphData.size() - 1);
 
-        for(int index = 0; index < graphData.size() - 1; ++index) {
+        for(int32_t index = 0; index < static_cast<int32_t>(graphData.size()) - 1; ++index) {
             DrawCubicSpline(painter, RenderX + interval * index, RenderY, RenderX + interval * (index + 1), RenderHeight, cubicSpline.a[index], cubicSpline.b[index], cubicSpline.c[index], cubicSpline.d[index]);
 
             Point currentPoint = CalculateGraphPointFromData(index, RenderWidth, RenderHeight);
@@ -264,7 +263,7 @@ namespace grvl {
 
     Graph::Point Graph::CalculateGraphPointFromData(int graphDataValueIndex, int32_t RenderWidth, int32_t RenderHeight)
     {
-        assert(graphDataValueIndex >= 0 && graphDataValueIndex < graphData.size());
+        assert(graphDataValueIndex >= 0 && graphDataValueIndex < static_cast<int64_t>(graphData.size()));
 
         float data = graphData[graphDataValueIndex];
 
@@ -304,8 +303,6 @@ namespace grvl {
 
     float Graph::EvaluateSplineCurve(float x)
     {
-        int n = graphData.size();
-
         int i = static_cast<int>(std::floor(x));
 
         double dx = x - i;

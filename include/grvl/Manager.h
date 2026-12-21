@@ -114,12 +114,6 @@ namespace grvl {
     public:
         static void Initialize(uint32_t width, uint32_t height, std::unique_ptr<Compositor> compositor);
 
-        [[deprecated]]
-        static void Initialize(uint32_t xSize, uint32_t ySize, int bpp, bool rotate90);
-
-        [[deprecated]]
-        static void Initialize(uint32_t xSize, uint32_t ySize, int bpp, bool rotate90, uint8_t* framebuffer);
-
         static Manager& GetInstance();
 
         typedef Queue<Event*> EventQueue;
@@ -136,14 +130,6 @@ namespace grvl {
         enum Mode {
             Rotation0 = 0,
             Rotation90
-        };
-
-        // Todo use the defined names in the lib
-        enum BufferName {
-            Hidden1 = 0,
-            Hidden2,
-            Visible1,
-            Visible2
         };
 
         /// Default long-press repeat interval of a key in milliseconds,
@@ -186,9 +172,6 @@ namespace grvl {
         Manager& SetScrollingDuration(uint32_t milliseconds);
         uint32_t GetScrollingDuration(void) const;
 
-        [[deprecated]]
-        uintptr_t GetFramebufferPointer(BufferName name) const;
-
         /// Sets transparency. TODO - Adjust the description
         ///
         /// @remark
@@ -220,16 +203,6 @@ namespace grvl {
         /// @param image Reference to the image to display.
         Manager& SetCollectionImage(const Image& image);
 
-        /// Sets background color for underlying layer.
-        ///
-        /// @remark
-        /// Calling this method will invoke registered callback
-        /// called 'set_background_color' with provided argument.
-        /// It does not change internal state of a library.
-        ///
-        /// @param color Background color in format acceptable by the provided callback.
-        [[deprecated]]
-        Manager& SetBackgroundColor(uint32_t color);
         Manager& SetLogoImage(const Image& logo);
 
         Manager& SetTouchAreaModificator(int32_t modificator);
@@ -460,12 +433,6 @@ namespace grvl {
         InputListener inputListener;
 
         Manager(uint32_t width, uint32_t height, std::unique_ptr<Compositor> compositor);
-
-        [[deprecated]]
-        Manager(uint32_t xSize, uint32_t ySize, Format fmt, bool rotate90 = false, void* framebuffer_1 = nullptr, void* framebuffer_2 = nullptr);
-
-        [[deprecated("For Removal")]]
-        Manager(uint32_t xSize, uint32_t ySize, int bpp, bool rotate90 = false, uint8_t* framebuffer = nullptr);
 
         static Manager* instance;
 

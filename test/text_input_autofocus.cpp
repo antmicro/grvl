@@ -1,6 +1,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "helpers.h"
+
 #include <grvl/Font.h>
 #include <grvl/Manager.h>
 #include <grvl/component/TextInput.h>
@@ -17,7 +19,7 @@ namespace {
         gui_callbacks_t callbacks {};
         grvl::grvl::Init(&callbacks);
 
-        Manager::Initialize(120, 40, 4, false);
+        grvl::test::InitializeManager(120, 40);
         Manager& manager = Manager::GetInstance();
         manager.AddFontToFontContainer("normal", new GrvlBakedFont(GRVL_TEST_FONT));
 

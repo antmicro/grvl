@@ -61,7 +61,7 @@ int main()
     while(app->ShouldRun() && !exit_requested.load()) {
         app->Poll();
 
-        const uint64_t activity = app->GetLastUserActivityTimestamp();
+        const uint64_t activity = manager.GetLastInputTimestamp();
         const auto now = std::chrono::steady_clock::now();
 
         if(activity != previous_activity) {

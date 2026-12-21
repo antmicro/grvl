@@ -169,7 +169,6 @@ namespace grvl {
         }
 
         if(storage == NORMAL) {
-            uint32_t offset = 0;
             size_t read_bytes = 0;
 
             FILE* file = fopen(path, "rb");
@@ -242,7 +241,8 @@ namespace grvl {
 
     bool File::Write(const std::vector<char>& buffer)
     {
-        return WriteFromBuffer(reinterpret_cast<const uint8_t*>(buffer.data()), buffer.size()) == buffer.size();
+        const int32_t bytes = buffer.size();
+        return WriteFromBuffer(reinterpret_cast<const uint8_t*>(buffer.data()), bytes) == bytes;
     }
 
 } /* namespace grvl */

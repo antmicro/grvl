@@ -3,6 +3,7 @@
 #include <grvl/platform/KeyMappings.h>
 #include <grvl/platform/LinuxNativeApp.h>
 #include <grvl/platform/XrandrDrmLease.h>
+#include <grvl/render/SoftwareCompositor.h>
 
 #include <algorithm>
 #include <chrono>
@@ -17,6 +18,7 @@
 #include <pthread.h>
 #include <sched.h>
 #include <sys/ioctl.h>
+#include <sys/time.h>
 
 #include <libdrm/drm.h>
 #include <libdrm/drm_mode.h>
@@ -80,7 +82,7 @@ namespace grvl {
     static drmModeConnectorPtr PickConnector(int fd, drmModeResPtr resource, int requested_connector_id = -1)
     {
         std::vector<drmModeConnectorPtr> connectors;
-        int selected = -1;
+        int64_t selected = -1;
 
         for(int i = 0; i < resource->count_connectors; i++) {
             const auto connector = drmModeGetConnector(fd, resource->connectors[i]);
@@ -90,7 +92,7 @@ namespace grvl {
                 continue;
             }
 
-            if((requested_connector_id >= 0) && (connector->connector_id != requested_connector_id)) {
+            if((requested_connector_id >= 0) && (connector->connector_id != static_cast<uint32_t>(requested_connector_id))) {
                 continue;
             }
 
@@ -98,7 +100,7 @@ namespace grvl {
             break;
         }
 
-        for(size_t i = 0; i < connectors.size(); i++) {
+        for(int64_t i = 0; i < static_cast<int64_t>(connectors.size()); i++) {
             if(i != selected) {
                 drmModeFreeConnector(connectors[i]);
             }
@@ -120,7 +122,7 @@ namespace grvl {
         for(int i = 0; i < connector->count_modes; i++) {
             const auto mode = &connector->modes[i];
             if(width == mode->hdisplay && height == mode->vdisplay) {
-                if(refresh == -1 || refresh == mode->vrefresh) {
+                if(refresh == static_cast<uint32_t>(-1) || refresh == mode->vrefresh) {
                     return mode;
                 }
             }
@@ -193,19 +195,22 @@ namespace grvl {
                 Log(WARN, "Call to ioctl EVIOCGKEY failed for file descriptor %d: %s", fd, strerror(errno));
             }
 
+            struct timeval now;
+            gettimeofday(&now, nullptr);
+
             // Release all pressed keys before grabbing the device, to avoid stuck keys
             for(int code = 0; code < KEY_CNT; ++code) {
                 if(!((keys[code / BITS_PER_LONG] >> (code % BITS_PER_LONG)) & 1UL)) {
                     continue;
                 }
 
-                struct input_event ev = {.type = EV_KEY, .code = (uint16_t)code, .value = 0};
+                struct input_event ev = {.time = now, .type = EV_KEY, .code = (uint16_t)code, .value = 0};
                 if (write(fd, &ev, sizeof(ev)) < 0) {
                     Log(WARN, "Failed to write key release event for code %d: %s", code, strerror(errno));
                 }
             }
 
-            struct input_event syn = {.type = EV_SYN, .code = SYN_REPORT, .value = 0};
+            struct input_event syn = {.time = now, .type = EV_SYN, .code = SYN_REPORT, .value = 0};
             if(write(fd, &syn, sizeof(syn)) < 0) {
                 Log(WARN, "Failed to write SYN_REPORT event: %s", strerror(errno));
             }
@@ -1251,7 +1256,7 @@ namespace grvl {
         }
 
         auto now_ms = CurrentTimestamp();
-        auto user_activity_ms = GetLastUserActivityTimestamp();
+        auto user_activity_ms = Manager::GetInstance().GetLastInputTimestamp();
 
         const uint64_t reference_ms = std::max(user_activity_ms, app_start_ms);
         SetMonitorActive((now_ms - reference_ms) < monitor_blanking_ms);
@@ -1346,7 +1351,9 @@ namespace grvl {
             return false;
         }
 
-        Manager::Initialize(width, height, 4, sideways);
+        auto compositor = std::make_unique<SoftwareCompositor>(width, height, Format::XRGB8888);
+        compositor->SetRotation(sideways);
+        Manager::Initialize(width, height, std::move(compositor));
         InstallLinuxNativeKeyMappings(Manager::GetInstance());
 
         // set drm caps
@@ -1402,13 +1409,10 @@ namespace grvl {
         primary.plane = FindPlaneByType(DRM_PLANE_TYPE_PRIMARY);
 
         // draw the cursor (once)
-        for(int by = 0, iy = y; iy < cursor_map_height; iy++) {
-            for(int bx = 0, ix = x; ix < cursor_map_width; ix++) {
+        for(int iy = y; iy < cursor_map_height; iy++) {
+            for(int ix = x; ix < cursor_map_width; ix++) {
                 ((uint32_t*)cursor.map)[ix + 64 * iy] = cursor_map[ix + cursor_map_width * iy];
-                bx++;
             }
-
-            by++;
         }
 
         if(!ApplyMode(true)) {
@@ -1496,16 +1500,6 @@ namespace grvl {
         return true;
     }
 
-    void LinuxNativeApp::SetIdleThrottle(bool enabled)
-    {
-        idle_throttle.store(enabled, std::memory_order_relaxed);
-        set_idle_throttle.store(enabled, std::memory_order_release);
-
-        Log(INFO, "IdleThrottle set to %s", enabled ? "enabled" : "disabled");
-
-        SetVSync(enabled);
-    }
-
     void LinuxNativeApp::SetVSync(bool enabled)
     {
         if(enabled) {
@@ -1529,11 +1523,6 @@ namespace grvl {
         cursor_timeout_ms = inactivity_ms;
     }
 
-    void LinuxNativeApp::RequestRedraw()
-    {
-        Manager::GetInstance().ScheduleRedraw();
-    }
-
     void LinuxNativeApp::Render()
     {
         if(!thread_run || vt_suspended) {
@@ -1551,13 +1540,6 @@ namespace grvl {
                     + " slow=" + std::to_string(st.slow);
             }
             manager.perf.status = status_text.c_str();
-        }
-
-        bool expected = true;
-
-        if(set_idle_throttle.compare_exchange_strong(expected, false, std::memory_order_relaxed)) {
-            manager.SetIdleThrottle(idle_throttle.load(std::memory_order_relaxed));
-            Log(WARN, "Idle throttle configured using deprecated LinuxNativeApp::SetIdleThrottle(), use Manager::SetIdleThrottle() & LinuxNativeApp::SetVSync()");
         }
 
         // time since the previous wake = app loop work (draw, JS, swap, poll)
@@ -1741,7 +1723,6 @@ namespace grvl {
                         break;
                     }
 
-                    char* buffer;
                     size_t size = xkb_state_key_get_utf8(xkb_state, xkb_keycode, nullptr, 0);
 
                     if(size > 0) {
@@ -1857,6 +1838,9 @@ namespace grvl {
                 HandleKeycode(evdev_key + 8, evdev_key, pressed);
                 break;
             }
+
+            default:
+                break;
         }
     }
 

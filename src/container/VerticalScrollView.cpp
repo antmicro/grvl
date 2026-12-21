@@ -46,7 +46,7 @@ namespace grvl {
     void VerticalScrollView::RemoveElement(const char* elementId)
     {
         Component* foundComponent { nullptr };
-        for(int index = 0; index < Elements.size(); ++index) {
+        for(size_t index = 0; index < Elements.size(); ++index) {
             if(strcmp(Elements[index]->GetID(), elementId) == 0) {
                 foundComponent = Elements[index];
                 Elements.erase(Elements.begin() + index);

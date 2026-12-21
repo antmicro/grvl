@@ -155,7 +155,6 @@ namespace grvl {
             BackgroundImage->Redraw(rasterizer, x, y);
         } else if((BackgroundColor & 0xFF000000) != 0) {
             rasterizer.FillRectangle(x, y, Width, Height, BackgroundColor);
-            rasterizer.AddBackgroundBlock(y, Height, BackgroundColor);
         }
 
         uint32_t i;

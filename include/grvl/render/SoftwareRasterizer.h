@@ -25,9 +25,6 @@ namespace grvl {
     public:
         void BeginFrame() override;
 
-        void CreateFramebuffersCollection(Format fmt, void* framebuffer_1 = nullptr, void* framebuffer_2 = nullptr) override;
-        void InitFramebuffersCollection() override;
-
         void FillCircle(int16_t x, int16_t y, int16_t radius, uint32_t color) const override;
         void DrawCircle(int16_t x, int16_t y, int16_t radius, uint32_t color) const override;
         void DrawArc(int16_t x, int16_t y, int16_t radius, float startAngleDeg, float endAngleDeg, uint32_t color) const override;

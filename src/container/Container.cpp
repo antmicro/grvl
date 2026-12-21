@@ -38,9 +38,9 @@ namespace grvl {
 
     Container::Container(const Container& other)
         : Component(other)
-        , childDropped(false)
         , BackgroundImage(other.BackgroundImage)
         , lastActiveChild(NULL)
+        , childDropped(false)
         , isSelection { other.isSelection }
     {
         ID = ID.append(std::to_string(uniqueID));
@@ -138,7 +138,7 @@ namespace grvl {
     void Container::RemoveElement(const char* elementId)
     {
         Component* foundComponent { nullptr };
-        for(int index = 0; index < Elements.size(); ++index) {
+        for(size_t index = 0; index < Elements.size(); ++index) {
             if(strcmp(Elements[index]->GetID(), elementId) == 0) {
                 foundComponent = Elements[index];
                 if(foundComponent == lastActiveChild) {
@@ -172,7 +172,8 @@ namespace grvl {
 
     Component* Container::GetElementByIndex(int index)
     {
-        assert(index < Elements.size());
+        assert(index < static_cast<int64_t>(Elements.size()));
+        assert(index >= 0);
 
         return Elements[index];
     }

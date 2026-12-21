@@ -302,7 +302,7 @@ namespace grvl {
         bool touchActive { false };
         bool childDroppedTouch { false };
         Touch::TouchResponse previousResponse { Touch::TouchNotApplicable };
-        uint64_t TouchActivatedTimestamp { 0 };
+        int64_t TouchActivatedTimestamp { 0 };
         bool longTouchActive { false };
         Event onLongPress {};
         Event onLongPressRepeat {};

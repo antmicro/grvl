@@ -68,7 +68,7 @@ namespace grvl {
             bytes = vsnprintf(NULL, 0, format, list) + 1;
             va_end(list);
 
-            char buffer[bytes];
+            char* buffer = (char*)alloca(bytes);
 
             // format message
             va_start(list, format);

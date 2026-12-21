@@ -233,7 +233,7 @@ namespace grvl {
     {
         bool changed = false;
 
-        if(XSize != w || YSize != h) {
+        if(XSize != static_cast<uint32_t>(w) || YSize != static_cast<uint32_t>(h)) {
             XSize = w;
             YSize = h;
             changed = true;
@@ -271,21 +271,6 @@ namespace grvl {
         return interpolatedColor;
     }
 
-    int32_t Painter::GetDisplayWidth() const
-    {
-        return XSize;
-    }
-
-    int32_t Painter::GetDisplayHeight() const
-    {
-        return YSize;
-    }
-
-    void Painter::AddBackgroundBlock(int32_t y_position, int32_t height, uint32_t backgroundColor)
-    {
-        // this function is now redundant, it was only needed for background image handling
-    }
-
     bool Painter::IsRotated() const
     {
         return is_rotated;
@@ -304,21 +289,6 @@ namespace grvl {
     uint32_t Painter::GetBackgroundColor() const
     {
         return backgroundColor;
-    }
-
-    uint8_t Painter::GetSwapperValue() const
-    {
-        return 0;
-    }
-
-    uintptr_t Painter::GetBuffer(int id) const
-    {
-        return 0;
-    }
-
-    void Painter::SetActiveBuffer(uint32_t activeBuffer)
-    {
-        Log(ERROR, "Deprecated Painter::SetActiveBuffer() called!");
     }
 
     void Painter::SetContentManager(ContentManager* cm)
@@ -352,7 +322,6 @@ namespace grvl {
     void Painter::PopDrawingBound()
     {
         if(!bounds.empty()) {
-            const DrawingBound prev = bounds.top();
             bounds.pop();
 
             if(bounds.empty()) {

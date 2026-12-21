@@ -296,51 +296,6 @@ namespace grvl {
         AddCallbackToContainer("ShowPopup", ShowPopupCallback);
     }
 
-    static std::unique_ptr<Compositor> MakeSoftwareCompositor(uint32_t width, uint32_t height, Format format, bool rotate90,
-                                                              void* framebuffer_1, void* framebuffer_2)
-    {
-        std::unique_ptr<SoftwareCompositor> compositor;
-        if(framebuffer_1 != nullptr && framebuffer_2 != nullptr) {
-            compositor = std::make_unique<SoftwareCompositor>(
-                width, height, format,
-                std::array<uint8_t*, 2> { static_cast<uint8_t*>(framebuffer_1), static_cast<uint8_t*>(framebuffer_2) });
-        } else {
-            compositor = std::make_unique<SoftwareCompositor>(width, height, format);
-        }
-        compositor->SetRotation(rotate90);
-        return compositor;
-    }
-
-    Manager::Manager(uint32_t width, uint32_t height, Format format, bool rotate90, void* framebuffer_1, void* framebuffer_2)
-        : Manager(width, height, MakeSoftwareCompositor(width, height, format, rotate90, framebuffer_1, framebuffer_2))
-    {
-        Log(WARN, "Using a deprecated Manager constructor. SoftwareCompositor will be used.");
-    }
-
-    static Format GuessFormatByStride(int bpp)
-    {
-        if(bpp == 1)
-            return Format::L8;
-        if(bpp == 2)
-            return Format::RGB565;
-        if(bpp == 3)
-            return Format::RGB888;
-        if(bpp == 4)
-            return Format::XRGB8888;
-
-        Log(ERROR, "Unable to guess format for stride %d, using ARGB8888", bpp);
-        return Format::ARGB8888;
-    }
-
-    Manager::Manager(uint32_t width, uint32_t height, int bpp, bool rotate90, uint8_t* framebuffer)
-        : Manager(width, height, GuessFormatByStride(bpp), rotate90, framebuffer, framebuffer ? (framebuffer + (width * height * bpp)) : nullptr)
-    {
-
-        if(framebuffer) {
-            Log(WARN, "You are using a deprecated API to supply the framebuffers!");
-        }
-    }
-
     Manager::EventQueue& Manager::GetEventsQueueInstance()
     {
         return eventsQueue;
@@ -370,12 +325,6 @@ namespace grvl {
     uint32_t Manager::GetHeight() const
     {
         return height;
-    }
-
-    Manager& Manager::SetBackgroundColor(uint32_t color)
-    {
-        Log(WARN, "Manager::SetBackgroundColor is deprecated and does nothing.");
-        return *this;
     }
 
     Manager& Manager::SetTransparency(float value, uint32_t milliseconds)
@@ -796,6 +745,7 @@ namespace grvl {
     {
         if(Popup* popup = OpenPopup(Name)) {
             ShowPopup();
+            (void)popup;
         }
     }
 
@@ -990,15 +940,6 @@ namespace grvl {
         return ManagerState;
     }
 
-    uintptr_t Manager::GetFramebufferPointer(Manager::BufferName name) const
-    {
-        if(SoftwareCompositor* swCompositor = dynamic_cast<SoftwareCompositor*>(compositor.get())) {
-            return reinterpret_cast<uintptr_t>(swCompositor->GetFramebufferPointer());
-        } else {
-            return 0;
-        }
-    }
-
     bool Manager::ShouldRedraw()
     {
         const uint64_t now = grvl::Callbacks()->get_timestamp();
@@ -1068,7 +1009,9 @@ namespace grvl {
                         TopPanel->SetVisible(ActiveScreen->GetGlobalPanelVisibility());
                     }
                     ManagerState = Refreshing;
-                    grvl::Callbacks()->set_layer_pointer(GetFramebufferPointer(BufferName::Visible1));
+                    if(auto* swCompositor = dynamic_cast<SoftwareCompositor*>(compositor.get())) {
+                        grvl::Callbacks()->set_layer_pointer(reinterpret_cast<uintptr_t>(swCompositor->GetFramebufferPointer()));
+                    }
                 }
                 break;
             }
@@ -1220,7 +1163,7 @@ namespace grvl {
 
     void Manager::DrawDots(uint32_t numberOfDots, uint32_t activeDot)
     {
-        if(numberOfDots < 0 || dotYPos - dotRadius < 0 || dotYPos + dotRadius > (int32_t)height) {
+        if(dotYPos - dotRadius < 0 || dotYPos + dotRadius > (int32_t)height) {
             return;
         }
 
@@ -1462,7 +1405,7 @@ namespace grvl {
         }
 
         size_t len = strlen(text);
-        for(int i = 0; i < len; i++) {
+        for(size_t i = 0; i < len; i++) {
             activeInput->AddCharacter(text[i]);
         }
     }
@@ -1577,7 +1520,7 @@ namespace grvl {
             return;
         }
 
-        size_t SIZE = 255;
+        const size_t SIZE = 255;
 
         char active_object[SIZE];
         char active_parameter[SIZE];
@@ -1586,7 +1529,7 @@ namespace grvl {
         int count = 0;
         int level = 0;
 
-        int i = 0;
+        size_t i = 0;
 
         while(i < data.length()) {
             switch(data[i]) {
@@ -1635,7 +1578,7 @@ namespace grvl {
                 }
                 default: {
                     active[count++] = data[i];
-                    if(count > SIZE)
+                    if(count > static_cast<int32_t>(SIZE))
                         return;
                     active[count] = 0;
                 }
@@ -1876,18 +1819,6 @@ namespace grvl {
     {
         delete instance;
         instance = new Manager(width, height, std::move(compositor));
-    }
-
-    void Manager::Initialize(uint32_t width, uint32_t height, int bpp, bool rotate90)
-    {
-        delete instance;
-        instance = new Manager(width, height, bpp, rotate90);
-    }
-
-    void Manager::Initialize(uint32_t width, uint32_t height, int bpp, bool rotate90, uint8_t* framebuffer)
-    {
-        delete instance;
-        instance = new Manager(width, height, bpp, rotate90, framebuffer);
     }
 
     void Manager::ResetScreens()

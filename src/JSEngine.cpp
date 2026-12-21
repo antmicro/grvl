@@ -417,8 +417,6 @@ namespace grvl {
 
     duk_ret_t JSEngine::GetViewport(duk_context* ctx)
     {
-        Manager& manager = Manager::GetInstance();
-
         duk_push_object(ctx);
 
         duk_push_string(ctx, "width");

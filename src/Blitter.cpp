@@ -346,19 +346,19 @@ namespace grvl {
         if constexpr(stride == 4) {
             // Build one row with plain stores, then copy it to all rows. The
             // generic loop below does a fortified memcpy() call per pixel.
-            uint32_t row[columns];
+            uint32_t* row = (uint32_t*)alloca(columns * sizeof(uint32_t));
             for(uint32_t x = 0; x < columns; x++) {
                 row[x] = color;
             }
 
             for(uint32_t y = 0; y < rows; y++) {
-                memcpy(dst, row, sizeof(row));
+                memcpy(dst, row, columns * sizeof(uint32_t));
                 dst += (columns + offset) * stride;
             }
             return;
         }
 
-        uint8_t bytes[stride * columns];
+        uint8_t* bytes = (uint8_t*)alloca(stride * columns);
         uint8_t* ptr = bytes;
 
         for(uint32_t x = 0; x < columns; x++) {

@@ -1,5 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "helpers.h"
+
 #include <grvl/Manager.h>
 #include <grvl/platform/KeyMappings.h>
 
@@ -27,7 +29,7 @@ namespace {
             grvl::gui_callbacks_t callbacks {};
             callbacks.get_timestamp = [] { return now; };
             grvl::grvl::Init(&callbacks);
-            grvl::Manager::Initialize(50, 50, 4, false);
+            grvl::test::InitializeManager(50, 50);
             manager().AddCallbackToContainer("Record", Record);
         }
 

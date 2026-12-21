@@ -1,6 +1,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "helpers.h"
+
 #include <grvl/Font.h>
 #include <grvl/ImageContent.h>
 #include <grvl/JSEngine.h>
@@ -28,7 +30,7 @@ TEST_CASE("Button Component", "[component]")
     gui_callbacks_t callbacks {};
     grvl::grvl::Init(&callbacks);
 
-    Manager::Initialize(50, 50, 4, false);
+    grvl::test::InitializeManager(50, 50);
     Manager& manager = grvl::Manager::GetInstance();
 
     int parsed = manager.BuildFromXMLString(R"XML(
@@ -74,7 +76,7 @@ TEST_CASE("Checkbox Component", "[component]")
     gui_callbacks_t callbacks {};
     grvl::grvl::Init(&callbacks);
 
-    Manager::Initialize(50, 50, 4, false);
+    grvl::test::InitializeManager(50, 50);
     Manager& manager = grvl::Manager::GetInstance();
 
     int parsed = manager.BuildFromXMLString(R"XML(
@@ -113,7 +115,7 @@ TEST_CASE("SwitchButton toggle mode clicks, cancels and copies state", "[compone
 {
     gui_callbacks_t callbacks {};
     grvl::grvl::Init(&callbacks);
-    Manager::Initialize(100, 50, 4, false);
+    grvl::test::InitializeManager(100, 50);
     Manager& manager = Manager::GetInstance();
 
     REQUIRE(manager.BuildFromXMLString(R"XML(
@@ -188,7 +190,7 @@ TEST_CASE("SwitchButton toggle mode shares the Button renderer", "[component][sw
 {
     gui_callbacks_t callbacks {};
     grvl::grvl::Init(&callbacks);
-    Manager::Initialize(120, 40, 4, false);
+    grvl::test::InitializeManager(120, 40);
     Manager& manager = Manager::GetInstance();
     manager.AddFontToFontContainer("normal", new GrvlBakedFont(GRVL_TEST_FONT));
 
@@ -277,7 +279,7 @@ TEST_CASE("SwitchButton toggle mode keeps focus and switch state apart", "[compo
 {
     gui_callbacks_t callbacks {};
     grvl::grvl::Init(&callbacks);
-    Manager::Initialize(40, 20, 4, false);
+    grvl::test::InitializeManager(40, 20);
     Manager& manager = Manager::GetInstance();
 
     REQUIRE(manager.BuildFromXMLString(R"XML(
@@ -345,7 +347,7 @@ TEST_CASE("SwitchButton exposes its ON colors to JavaScript", "[component][switc
 {
     gui_callbacks_t callbacks {};
     grvl::grvl::Init(&callbacks);
-    Manager::Initialize(40, 20, 4, false);
+    grvl::test::InitializeManager(40, 20);
     Manager& manager = Manager::GetInstance();
 
     REQUIRE(manager.BuildFromXMLString(R"XML(

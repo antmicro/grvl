@@ -2,6 +2,7 @@
 #include <grvl/Manager.h>
 #include <grvl/platform/Dma2d.h>
 #include <grvl/platform/ZephyrApp.h>
+#include <grvl/render/SoftwareCompositor.h>
 #include <zephyr/dt-bindings/input/input-event-codes.h>
 #include <zephyr/logging/log.h>
 
@@ -43,6 +44,38 @@ namespace grvl {
         }
     }
 
+    // The grvl format to draw a display's frames in
+    static Format FormatOfDisplay(display_pixel_format pixel_format, int bpp)
+    {
+        switch(pixel_format) {
+            case PIXEL_FORMAT_RGB_888:
+                return Format::RGB888;
+            case PIXEL_FORMAT_RGB_565:
+                return Format::RGB565;
+            case PIXEL_FORMAT_L_8:
+                return Format::L8;
+            case PIXEL_FORMAT_XRGB_8888:
+            // grvl draws opaque frames, the display's alpha channel is left unused
+            case PIXEL_FORMAT_ARGB_8888:
+                return Format::XRGB8888;
+            default:
+                break;
+        }
+
+        // Formats grvl can't draw in exactly: keep drawing in a format of the same size
+        LOG_WRN("Display pixel format 0x%x has no matching grvl format, guessing by its size", pixel_format);
+        switch(bpp) {
+            case 1:
+                return Format::L8;
+            case 2:
+                return Format::RGB565;
+            case 3:
+                return Format::RGB888;
+            default:
+                return Format::XRGB8888;
+        }
+    }
+
     bool ZephyrApp::InitDisplay(const device* dev)
     {
         struct display_capabilities caps;
@@ -61,6 +94,8 @@ namespace grvl {
         if(width == 0 || height == 0 || bpp == 0) {
             return false;
         }
+
+        this->format = FormatOfDisplay(caps.current_pixel_format, bpp);
 
         display_descriptor = {};
         display_descriptor.buf_size = width * height * bpp;
@@ -121,7 +156,9 @@ namespace grvl {
         }
 
         Dma2dInit();
-        Manager::Initialize(width, height, bpp, sideways);
+        auto compositor = std::make_unique<SoftwareCompositor>(width, height, format);
+        compositor->SetRotation(sideways);
+        Manager::Initialize(width, height, std::move(compositor));
         return true;
     }
 

@@ -78,8 +78,8 @@ namespace grvl {
 
     Component::Component(const Component& other)
         : uniqueID { AssignUniqueID() }
-        , parentID { other.parentID }
         , ID { other.ID }
+        , parentID { other.parentID }
         , X { other.X }
         , Y { other.Y }
         , Height { other.Height }
@@ -91,13 +91,13 @@ namespace grvl {
         , onPress { other.onPress }
         , onRelease { other.onRelease }
         , onClick { other.onClick }
+        , touchActive { other.touchActive }
+        , childDroppedTouch { other.childDroppedTouch }
+        , previousResponse { other.previousResponse }
         , TouchActivatedTimestamp { other.TouchActivatedTimestamp }
         , longTouchActive { other.longTouchActive }
         , onLongPress { other.onLongPress }
         , onLongPressRepeat { other.onLongPressRepeat }
-        , touchActive { other.touchActive }
-        , childDroppedTouch { other.childDroppedTouch }
-        , previousResponse { other.previousResponse }
         , Visible { other.Visible }
         , BorderColor { other.BorderColor }
         , BorderType { other.BorderType }
@@ -387,6 +387,7 @@ namespace grvl {
         switch(tp.GetState()) {
             case Touch::Pressed: // First OnPress() then OnMoveCase()
                 OnPress();
+                [[fallthrough]];
             case Touch::Moving:
                 response = OnMoveCase(tp, ParentX, ParentY);
                 break;
@@ -433,12 +434,11 @@ namespace grvl {
 
     Touch::TouchResponse Component::ProcessMove(int32_t StartX, int32_t StartY, int32_t DeltaX, int32_t DeltaY)
     {
-        static constexpr auto moveScale = 10;
         if(ShouldCancelTouchOnMove(StartX, StartY, DeltaX, DeltaY)) {
             return Touch::TouchReleased;
         }
 
-        static constexpr auto longpressThreshold = 1000;
+        static constexpr int64_t longpressThreshold = 1000;
         const int64_t now = grvl::Callbacks()->get_timestamp();
         if(!longTouchActive
            && onLongPress.IsSet()
@@ -448,9 +448,9 @@ namespace grvl {
             Manager::GetInstance().GetEventsQueueInstance().push(&onLongPress);
         }
 
-        static constexpr auto longpressRepeatOffset = 500;
-        if(longTouchActive && TouchActivatedTimestamp < (grvl::Callbacks()->get_timestamp() - longpressRepeatOffset)) { // Long press repeat
-            TouchActivatedTimestamp = grvl::Callbacks()->get_timestamp();
+        static constexpr int64_t longpressRepeatOffset = 500;
+        if(longTouchActive && TouchActivatedTimestamp < (now - longpressRepeatOffset)) { // Long press repeat
+            TouchActivatedTimestamp = now;
             Manager::GetInstance().GetEventsQueueInstance().push(&onLongPressRepeat);
         }
 

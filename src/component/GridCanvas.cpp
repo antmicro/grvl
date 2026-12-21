@@ -23,7 +23,6 @@ namespace grvl {
 
     GridCanvas* GridCanvas::BuildFromXML(XmlElement xml)
     {
-        Manager& manager = Manager::GetInstance();
         GridCanvas* gridCanvas = new GridCanvas();
 
         gridCanvas->InitFromXML(xml);

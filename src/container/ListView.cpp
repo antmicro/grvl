@@ -78,7 +78,7 @@ namespace grvl {
         int elementsSize = Elements.size();
         Component* foundComponent { nullptr };
         int index = 0;
-        for(; index < Elements.size(); ++index) {
+        for(; index < elementsSize; ++index) {
             if(strcmp(Elements[index]->GetID(), elementId) == 0) {
                 foundComponent = Elements[index];
                 Elements.erase(Elements.begin() + index);
@@ -97,7 +97,7 @@ namespace grvl {
                 y = Elements[index - 1]->GetY() + Elements[index - 1]->GetHeight();
             }
 
-            for(; index < Elements.size(); ++index) {
+            for(; index < static_cast<int>(Elements.size()); ++index) {
                 Elements[index]->SetY(y);
                 y += Elements[index]->GetHeight();
             }

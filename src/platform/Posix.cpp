@@ -9,11 +9,6 @@
 
 namespace grvl {
 
-    void PosixApp::MarkUserActivity()
-    {
-        Manager::GetInstance().MarkUserActivity();
-    }
-
     PosixApp::PosixApp(int width, int height, bool rotate_sideways)
         : Application(width, height, rotate_sideways)
     {
@@ -31,8 +26,4 @@ namespace grvl {
         return std::chrono::duration_cast<std::chrono::milliseconds>(duration).count();
     }
 
-    uint64_t PosixApp::GetLastUserActivityTimestamp() const
-    {
-        return Manager::GetInstance().GetLastInputTimestamp();
-    }
 }

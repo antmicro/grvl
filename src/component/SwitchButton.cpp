@@ -266,7 +266,7 @@ namespace grvl {
             result->SetOnLongPressEvent(man.GetOrCreateCallback(xml.Attribute("onLongPress").ParseCallback().GetOr({})));
             result->SetOnLongPressRepeatEvent(man.GetOrCreateCallback(xml.Attribute("onLongPressRepeat").ParseCallback().GetOr({})));
         } else {
-            result->Button::InitFromXML(xml);
+            result->InitFromXML(xml);
         }
 
         if(auto color = xml.Attribute("switchOnBackgroundColor").ElseStyle().ParseColor()) {

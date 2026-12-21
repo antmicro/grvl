@@ -16,6 +16,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "helpers.h"
+
 #include <grvl/Font.h>
 #include <grvl/Manager.h>
 #include <grvl/component/TextInput.h>
@@ -57,9 +59,8 @@ namespace {
         callbacks.get_timestamp = FakeTimestamp;
         grvl::grvl::Init(&callbacks);
 
-        auto compositor = std::make_unique<SoftwareCompositor>(
-            WIDTH, HEIGHT, Format::ARGB8888, std::array { &framebuffer[0], &framebuffer[FRAMEBUFFER_SIZE] });
-        Manager::Initialize(WIDTH, HEIGHT, std::move(compositor));
+        grvl::test::InitializeManager(WIDTH, HEIGHT, Format::ARGB8888, false,
+                                      { &framebuffer[0], &framebuffer[FRAMEBUFFER_SIZE] });
         Manager& manager = Manager::GetInstance();
         manager.AddFontToFontContainer("normal", new GrvlBakedFont(GRVL_TEST_FONT));
 

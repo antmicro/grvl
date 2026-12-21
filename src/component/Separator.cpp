@@ -25,7 +25,6 @@ namespace grvl {
 
     Separator* Separator::BuildFromXML(XmlElement xml)
     {
-        Manager& man = Manager::GetInstance();
         Separator* result = new Separator();
 
         result->InitFromXML(xml);

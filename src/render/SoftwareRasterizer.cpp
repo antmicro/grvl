@@ -45,16 +45,6 @@ namespace grvl {
         // do nothing
     }
 
-    void SoftwareRasterizer::CreateFramebuffersCollection(Format fmt, void* framebuffer_1, void* framebuffer_2)
-    {
-        AssignBuffer(static_cast<uint8_t*>(framebuffer_1), fmt);
-    }
-
-    void SoftwareRasterizer::InitFramebuffersCollection()
-    {
-        // TODO for removal?
-    }
-
     void SoftwareRasterizer::FillCircle(int16_t Xpos, int16_t Ypos, int16_t Radius, uint32_t color) const
     {
         if(Radius == 0) {
@@ -384,7 +374,7 @@ namespace grvl {
 
     void SoftwareRasterizer::DrawGradientVLine(int16_t x1, int16_t y1, int16_t y2, uint32_t startingColor, uint32_t endingColor, float startingValue) const
     {
-        if(y1 >= YSize || x1 < 0 || x1 >= XSize) {
+        if(y1 >= static_cast<int32_t>(YSize) || x1 < 0 || x1 >= static_cast<int32_t>(XSize)) {
             return;
         }
 
@@ -394,11 +384,6 @@ namespace grvl {
         if(length <= 0) {
             return;
         }
-
-        uintptr_t ax = 0;
-        uintptr_t ptr = GetBuffer();
-        uint32_t bytes = GetBytesPerPixel();
-        Format pixelFormat = GetPixelFormat();
 
         float currentGradientValue = startingValue;
         float gradientDelta = (1.0f - currentGradientValue) / length;
@@ -480,11 +465,16 @@ namespace grvl {
 
     void SoftwareRasterizer::DrawPixel(uint32_t x, uint32_t y, uint32_t color) const
     {
-        if(x >= CurrentDrawingBoundsEndX() || x < CurrentDrawingBoundsStartX()) {
+        const uint32_t max_x = CurrentDrawingBoundsEndX();
+        const uint32_t min_x = CurrentDrawingBoundsStartX();
+        const uint32_t max_y = CurrentDrawingBoundsEndY();
+        const uint32_t min_y = CurrentDrawingBoundsStartY();
+
+        if(x >= max_x || x < min_x) {
             return;
         }
 
-        if(y >= CurrentDrawingBoundsEndY() || y < CurrentDrawingBoundsStartY()) {
+        if(y >= max_y || y < min_y) {
             return;
         }
 
@@ -1099,8 +1089,8 @@ namespace grvl {
         Format outPixelFormat = GetPixelFormat();
         int inBytes = GetFormatStride(Format::A8);
         int outBytes = GetFormatStride(outPixelFormat);
-        uint32_t x_lcd_size = CurrentDrawingBoundsEndX();
-        uint32_t y_lcd_size = CurrentDrawingBoundsEndY();
+        const int32_t x_lcd_size = CurrentDrawingBoundsEndX();
+        const int32_t y_lcd_size = CurrentDrawingBoundsEndY();
         uintptr_t inputMem = 0, outputMem = 0;
         uint32_t NumberOfLines = 0, PixelsPerLine = 0, inOffset = 0, outOffset = 0;
 

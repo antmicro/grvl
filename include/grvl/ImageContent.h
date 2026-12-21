@@ -182,7 +182,7 @@ namespace grvl {
         uint8_t* data = nullptr;
         int32_t width = 0;
         int32_t height = 0;
-        uint32_t frames = 0;
+        int32_t frames = 0;
         Format format = Format::ARGB8888;
         std::vector<uint32_t> frameDurations;
         bool rotated = false;

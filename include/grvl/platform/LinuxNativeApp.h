@@ -183,7 +183,6 @@ namespace grvl {
 
         // idle frame skipping, see SetIdleThrottle()
         std::atomic<bool> idle_throttle { false };
-        std::atomic<bool> set_idle_throttle { false };
         bool frame_drawn = true;
         // monitor_wanted is set by the render thread, the DRM thread applies it
         // and then updates monitor_active (only the DRM thread commits to KMS)
@@ -279,12 +278,6 @@ namespace grvl {
         };
         PacingStats GetPacingStats() const;
 
-        // When enabled, frames are only rendered while there was recent input, while the Manager
-        // reports ongoing activity or at a low rate.
-        // This avoids redrawing an unchanged screen.
-        // Disabled by default.
-        [[deprecated("Use Manager::SetIdleThrottle() and LinuxNativeApp::SetVSync()")]] void SetIdleThrottle(bool enabled);
-
         // When set to a non-zero value, grvl will disable the display after the specified period.
         // Disabled by default.
         void SetMonitorBlanking(uint32_t inactivity_ms);
@@ -294,9 +287,6 @@ namespace grvl {
         // Keyboard input does not show the cursor again while it is hidden.
         // Disabled by default.
         void SetCursorTimeout(uint32_t inactivity_ms);
-
-        // Make sure the next frames are rendered, call after changing the UI outside of input handling.
-        [[deprecated("Use Manager::ScheduleRedraw()")]] void RequestRedraw();
     };
 }
 

@@ -41,7 +41,7 @@ int main()
 
     const auto drawChar = [&](grvl::Painter& painter, char c, int32_t x, int32_t y) {
         painter.DrawAntialiasedChar(font, x - 15, y + 20, c, 0xFFAAAAAA);
-        painter.DrawAntialiasedCharInBound(font, x - 15, y + 20, startX, startY, width, height, c, 0xFFFF0000);
+        painter.DisplayAntialiasedCharInBound(font, x - 15, y + 20, startX, startY, width, height, c, 0xFFFF0000);
     };
 
     const auto drawHook = [&](grvl::Painter& painter) {

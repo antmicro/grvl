@@ -78,7 +78,7 @@ namespace grvl {
             for(int frame = 0; frame < gifFrames; ++frame) {
                 frameDurations.push_back(gifDelays[frame] > 0 ? gifDelays[frame] : 100);
             }
-            STBI_FREE(gifDelays);
+            free(gifDelays);
         } else {
             this->data = stbi_load_from_memory(
                 reinterpret_cast<const stbi_uc*>(fileData.data()),
@@ -208,13 +208,18 @@ namespace grvl {
 
     void ImageContent::Blit(int tx, int ty, int tf, const ImageContent* other, int sf)
     {
-        for(int y = 0; y < other->GetNumberOfLines(); y++) {
-            for(int x = 0; x < other->GetPixelsPerLine(); x++) {
+        const int32_t srcWidth = other->GetPixelsPerLine();
+        const int32_t srcHeight = other->GetNumberOfLines();
 
-                int dx = x + tx;
-                int dy = y + ty;
+        const int32_t dstWidth = GetPixelsPerLine();
+        const int32_t dstHeight = GetNumberOfLines();
 
-                if(dx < 0 || dy < 0 || dx >= GetPixelsPerLine() || dy >= GetNumberOfLines()) {
+        for(int32_t y = 0; y < srcHeight; y++) {
+            for(int32_t x = 0; x < srcWidth; x++) {
+                const int32_t dx = x + tx;
+                const int32_t dy = y + ty;
+
+                if(dx < 0 || dy < 0 || dx >= dstWidth || dy >= dstHeight) {
                     continue;
                 }
 
@@ -236,7 +241,7 @@ namespace grvl {
         ImageContent* target = new ImageContent(width, height, frames, format);
         target->frameDurations = frameDurations;
 
-        for(int i = 0; i < frames; i++) {
+        for(int32_t i = 0; i < frames; i++) {
             target->Blit(0, 0, i, this, i);
         }
 
@@ -283,14 +288,14 @@ namespace grvl {
         uint8_t* frame_copy = static_cast<uint8_t*>(malloc(GetFrameDataLength()));
         uint32_t bytes_per_pixel = GetBytesPerPixel();
 
-        for(uint32_t f = 0; f < frames; f++) {
+        for(int32_t f = 0; f < frames; f++) {
             uint8_t* frame_data = GetFrameData(f);
             memcpy(frame_copy, frame_data, GetFrameDataLength());
 
-            for(uint32_t y = 0; y < height; y++) {
-                for(uint32_t x = 0; x < width; x++) {
-                    uint32_t new_x = y;
-                    uint32_t new_y = width - x - 1;
+            for(int32_t y = 0; y < height; y++) {
+                for(int32_t x = 0; x < width; x++) {
+                    int32_t new_x = y;
+                    int32_t new_y = width - x - 1;
                     memcpy(frame_data + (new_y * height + new_x) * bytes_per_pixel, frame_copy + (y * width + x) * bytes_per_pixel, bytes_per_pixel);
                 }
             }

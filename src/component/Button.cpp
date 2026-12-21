@@ -350,7 +350,6 @@ namespace grvl {
         const int32_t textWidth = layout.hasText ? ButtonFont->GetWidth(Text.c_str()) : 0;
         const int32_t textHeight = (layout.hasText ? ButtonFont->GetFontHeight() : 0) + TextTopOffset;
         const int32_t icoWidth = layout.hasIco ? IcoFont->GetCharWidth((uint32_t)IcoChar) : 0;
-        const int32_t icoHeight = layout.hasIco ? IcoFont->GetFontHeight() : 0;
 
         const auto alignedX = [this](int32_t contentWidth) {
             switch(ContentAlignment) {

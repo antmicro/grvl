@@ -1,6 +1,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "helpers.h"
+
 #include <grvl/File.h>
 #include <grvl/JSEngine.h>
 #include <grvl/Manager.h>
@@ -217,7 +219,7 @@ TEST_CASE_METHOD(JSFixture, "Expressions: comments and CDATA pass through", "[xm
 
 TEST_CASE_METHOD(JSFixture, "Expressions: grvl injects the screen globals", "[xml][expressions]")
 {
-    Manager::Initialize(1920, 1080, 4, false);
+    grvl::test::InitializeManager(1920, 1080);
     Manager& manager = Manager::GetInstance();
 
     REQUIRE(manager.BuildFromXMLString(R"XML(
@@ -256,7 +258,7 @@ TEST_CASE_METHOD(JSFixture, "Expressions: one template, two resolutions", "[xml]
     )XML";
 
     const auto widthAt = [](uint32_t screenWidth) {
-        Manager::Initialize(screenWidth, 100, 4, false);
+        grvl::test::InitializeManager(screenWidth, 100);
         Manager& manager = Manager::GetInstance();
 
         REQUIRE(manager.BuildFromXMLString(TEMPLATE) != -1);
@@ -290,7 +292,7 @@ TEST_CASE_METHOD(JSFixture, "Expressions: includes work with no filesystem", "[x
     const bool hadFilesystem = !File::noFS;
     File::NoFilesystem(&files);
 
-    Manager::Initialize(200, 100, 4, false);
+    grvl::test::InitializeManager(200, 100);
     Manager& manager = Manager::GetInstance();
     manager.SetWorkingDirectory("romfs");
 
@@ -343,7 +345,7 @@ TEST_CASE_METHOD(JSFixture, "Expressions: an included <doc> root is a wrapper", 
     const bool hadFilesystem = !File::noFS;
     File::NoFilesystem(&files);
 
-    Manager::Initialize(200, 100, 4, false);
+    grvl::test::InitializeManager(200, 100);
     Manager& manager = Manager::GetInstance();
     manager.SetWorkingDirectory("romfs");
 

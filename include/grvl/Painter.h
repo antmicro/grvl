@@ -17,6 +17,7 @@
 #ifndef GRVL_PAINTER_H_
 #define GRVL_PAINTER_H_
 
+#include <grvl/Definitions.h>
 #include <grvl/Font.h>
 #include <grvl/Format.h>
 
@@ -45,10 +46,10 @@ namespace grvl {
     class Painter {
     public:
         Painter()
-            : backgroundColor(0)
-            , XSize(0)
+            : XSize(0)
             , YSize(0)
-            , contentManager(0)
+            , contentManager(nullptr)
+            , backgroundColor(COLOR_ARGB8888_TRANSPARENT)
             , is_rotated(false)
         {
         }
@@ -56,15 +57,6 @@ namespace grvl {
         virtual ~Painter();
 
         void SetDisplaySize(int32_t x, int32_t y);
-
-        /// Creates the framebuffers that will be used by the painter, or uses the ones provided
-        [[deprecated("Painter may not have a pixel framebuffer anymore and the SoftwareRasterizer has only one framebuffer."
-                     "Use SoftwareRasterizer::AssignBuffer instead.")]]
-        virtual void CreateFramebuffersCollection(Format fmt, void* framebuffer_1 = nullptr, void* framebuffer_2 = nullptr)
-            = 0;
-        [[deprecated("For Removal")]]
-        virtual void InitFramebuffersCollection()
-            = 0;
 
         void SetContentManager(ContentManager* cm);
         ContentManager* GetContentManager();
@@ -175,20 +167,6 @@ namespace grvl {
 
         void FillMemory(void* memory, int32_t width, int32_t height, uint32_t color, Format format = Format::ARGB8888);
 
-        [[deprecated("This will become private")]] void DrawAntialiasedCharInBound(Font* font, int16_t x, int16_t y, int16_t ParentX, int16_t ParentY, int16_t ParentWidth, int16_t ParentHeight, uint32_t index, uint32_t color, uint32_t background = 0) const;
-
-        [[deprecated("For Removal")]] int32_t GetDisplayWidth() const;
-
-        [[deprecated("For Removal")]] int32_t GetDisplayHeight() const;
-
-        [[deprecated("For Removal")]] uint8_t GetSwapperValue() const; // temporary
-
-        [[deprecated("For Removal")]] uintptr_t GetBuffer(int id) const;
-
-        [[deprecated("For Removal")]] void SetActiveBuffer(uint32_t activeBuffer);
-
-        [[deprecated("For Removal")]] void AddBackgroundBlock(int32_t y_position, int32_t height, uint32_t backgroundColor);
-
         virtual std::string GetDebugString() const = 0;
 
     protected:
@@ -223,6 +201,8 @@ namespace grvl {
         uint32_t backgroundColor;
         bool is_rotated;
         bool nextFrameRequested { false };
+
+        void DrawAntialiasedCharInBound(Font* font, int16_t x, int16_t y, int16_t ParentX, int16_t ParentY, int16_t ParentWidth, int16_t ParentHeight, uint32_t index, uint32_t color, uint32_t background = 0) const;
     };
 
 } /* namespace grvl */

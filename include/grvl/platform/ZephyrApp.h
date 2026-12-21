@@ -1,6 +1,7 @@
 #ifndef ZEPHYRAPP_H_
 #define ZEPHYRAPP_H_
 
+#include <grvl/Format.h>
 #include <grvl/platform/Application.h>
 
 #include <cstdint>
@@ -29,6 +30,7 @@ namespace grvl {
         } mouse;
 
         int bpp;
+        Format format;
         const device* display_device;
         display_buffer_descriptor display_descriptor;
         bool frame_drawn = true;

@@ -121,14 +121,6 @@ namespace grvl {
         /// iterates over children with a matching tag name
         XmlElementSiblingSet ForEach(const char* name) const;
 
-        /// Get a pointer to the underlying API pointer
-        /// avoid directly using this method
-        [[deprecated]]
-        constexpr tinyxml2::XMLElement* RawNode() const
-        {
-            return self;
-        }
-
         std::string_view GetRawText() const
         {
             const char* raw = self->GetText();

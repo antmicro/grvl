@@ -22,8 +22,9 @@ target_link_libraries(app PRIVATE grvl)
 ## Minimal example
 
 ```cpp
-#include <grvl.h>
-#include <Manager.h>
+#include <grvl/grvl.h>
+#include <grvl/Manager.h>
+#include <grvl/render/SoftwareCompositor.h>
 ...
 int main(){
     ...
@@ -39,8 +40,11 @@ int main(){
     callbacks.get_timestamp = get_timestamp;
     grvl::Init(&callbacks);
 
-    // initalize manager
-    Manager::Initialize(WIDTH, HEIGHT, BPP, IS_FLIPPED);
+    // initialize the manager with a compositor drawing in the display's pixel format,
+    // in framebuffers of its own or in two given ones: { FRAMEBUFFER_1, FRAMEBUFFER_2 }
+    auto compositor = std::make_unique<SoftwareCompositor>(WIDTH, HEIGHT, Format::XRGB8888);
+    compositor->SetRotation(IS_ROTATED);
+    Manager::Initialize(WIDTH, HEIGHT, std::move(compositor));
 
     // fill the gui media
     Manager::GetInstance()
@@ -66,5 +70,8 @@ int main(){
     }
 }
 ```
+
+The pixel format and the compositor are chosen by the application.
+The platform applications (`LinuxDesktopApp`, `LinuxNativeApp`, `ZephyrApp`) initialize the manager for you.
 
 For more in-detail examples see [the Examples chapter](examples.md).

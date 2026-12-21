@@ -80,6 +80,18 @@ endif()
 add_library(grvl ${sources} ${headers})
 target_compile_definitions(grvl PRIVATE "GRVL_VER=\"${GRVL_VER}\"")
 
+target_compile_options(grvl PRIVATE
+    -Wall
+    -Wextra
+    -pedantic
+
+    -Wno-unused-function
+    -Wno-unused-parameter
+
+    -Wno-error=unused-but-set-variable
+    -Wno-error=deprecated-declarations
+)
+
 if(GRVL_LINUX_NATIVE)
   target_compile_definitions(grvl PUBLIC GRVL_LINUX_NATIVE_SUPPORT)
 endif()
@@ -92,7 +104,11 @@ if(GRVL_ZEPHYR)
   target_compile_definitions(grvl PUBLIC GRVL_ZEPHYR_SUPPORT)
 endif()
 
-set_target_properties(grvl PROPERTIES CXX_STANDARD 17
+if(NOT GRVL_ZEPHYR)
+  target_compile_options(grvl PRIVATE -Werror)
+endif()
+
+set_target_properties(grvl PROPERTIES CXX_STANDARD 20
                                       CXX_EXTENSIONS OFF)
 
 target_link_libraries(

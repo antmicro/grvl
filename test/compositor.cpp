@@ -16,6 +16,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "helpers.h"
+
 #include <grvl/Font.h>
 #include <grvl/Format.h>
 #include <grvl/Manager.h>
@@ -122,7 +124,7 @@ TEST_CASE("Popup shadow dims the screen on a framebuffer without alpha", "[compo
 
     constexpr int width = 4;
     constexpr int height = 4;
-    Manager::Initialize(width, height, std::make_unique<SoftwareCompositor>(width, height, Format::XRGB8888));
+    grvl::test::InitializeManager(width, height);
     Manager& manager = Manager::GetInstance();
 
     REQUIRE(manager.BuildFromXMLString(R"XML(
@@ -247,7 +249,7 @@ TEST_CASE("Rotated compositor shows the frame turned by 90 degrees", "[composito
     }
 }
 
-TEST_CASE("Deprecated Manager initialization uses the given framebuffers and rotation", "[compositor]")
+TEST_CASE("Manager shows a rotated frame in the framebuffers given to its compositor", "[compositor]")
 {
     gui_callbacks_t callbacks {};
     callbacks.set_layer_pointer = SetLayerPointer;
@@ -256,7 +258,9 @@ TEST_CASE("Deprecated Manager initialization uses the given framebuffers and rot
     constexpr int width = 4;
     constexpr int height = 2;
     std::vector<uint32_t> framebuffers(width * height * 2, 0);
-    Manager::Initialize(width, height, 4, true, reinterpret_cast<uint8_t*>(framebuffers.data()));
+    auto* buffers = reinterpret_cast<uint8_t*>(framebuffers.data());
+    grvl::test::InitializeManager(width, height, Format::XRGB8888, true,
+                                  { buffers, buffers + width * height * sizeof(uint32_t) });
     Manager& manager = Manager::GetInstance();
 
     REQUIRE(manager.BuildFromXMLString(R"XML(

@@ -32,8 +32,7 @@ namespace grvl {
         public:
             enum InputTypeValue {
                 TEXT = 0,
-                PASSWORD,
-                _COUNT
+                PASSWORD
             };
 
             InputType(InputTypeValue v)
@@ -69,7 +68,7 @@ namespace grvl {
             static InputTypeValue fromString(const char* s)
             {
                 if(!s)
-                    return TEXT;
+                    return InputTypeValue::TEXT;
 
                 static const std::unordered_map<std::string, InputTypeValue> lookup = {
                     { "text", TEXT },
@@ -81,15 +80,14 @@ namespace grvl {
 
             const char* toString() const
             {
-                static const char* reverse_lookup[] = {
-                    "text",
-                    "password"
-                };
-
-                if(value >= 0 && value < _COUNT) {
-                    return reverse_lookup[value];
+                switch(value) {
+                    case TEXT:
+                        return "text";
+                    case PASSWORD:
+                        return "password";
+                    default:
+                        return "text";
                 }
-                return "text";
             }
         };
 
