@@ -21,6 +21,7 @@
 #include <grvl/Font.h>
 #include <grvl/Format.h>
 #include <grvl/Manager.h>
+#include <grvl/component/CircleProgressBar.h>
 #include <grvl/component/Label.h>
 #include <grvl/component/ProgressBar.h>
 #include <grvl/component/SwitchButton.h>
@@ -176,6 +177,34 @@ TEST_CASE("Rounded components keep their corners transparent on a framebuffer wi
     // The corner is outside the rounding, the center is inside it
     REQUIRE((ReadPixel(compositor, Format::XRGB8888, width, 0, 0) & 0x00FFFFFF) == 0x00FFFFFF);
     REQUIRE((ReadPixel(compositor, Format::XRGB8888, width, width / 2, height / 2) & 0x00FFFFFF) == 0x0000FF00);
+}
+
+TEST_CASE("Circle progress bar uses the upper-left corner as its position", "[compositor]")
+{
+    CompositorEnvironment environment;
+    constexpr int width = 40;
+    constexpr int height = 36;
+    SoftwareCompositor compositor(width, height, Format::XRGB8888);
+
+    CircleProgressBar bar(12, 10, 6, 3, 0, 360);
+    bar.SetSize(21, 17);
+    bar.SetColor(0xFF00FF00);
+    bar.SetBackgroundColor(0xFF0000FF);
+    bar.SetBorderColor(0xFF000000);
+    bar.SetBorderType(BorderTypeBits::TOP);
+    bar.SetProgressValue(50);
+
+    auto background = compositor.CreateState(0, 0, width, height, 0xFFFFFFFFu);
+    compositor.Enqueue(*background);
+    bar.Draw(compositor, 3, 4);
+    compositor.WaitForQueue();
+
+    // The widget starts at (15, 14), and its ring is centered at (25, 22).
+    REQUIRE((ReadPixel(compositor, Format::XRGB8888, width, 17, 14) & 0x00FFFFFF) == 0x00000000);
+    REQUIRE((ReadPixel(compositor, Format::XRGB8888, width, 14, 14) & 0x00FFFFFF) == 0x00FFFFFF);
+    REQUIRE((ReadPixel(compositor, Format::XRGB8888, width, 25, 22) & 0x00FFFFFF) == 0x00FFFFFF);
+    REQUIRE((ReadPixel(compositor, Format::XRGB8888, width, 29, 22) & 0x00FFFFFF) == 0x0000FF00);
+    REQUIRE((ReadPixel(compositor, Format::XRGB8888, width, 21, 22) & 0x00FFFFFF) == 0x000000FF);
 }
 
 TEST_CASE("Antialiased edges drawn on a transparent state keep their color", "[compositor]")

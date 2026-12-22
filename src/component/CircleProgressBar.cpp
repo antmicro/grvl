@@ -17,8 +17,6 @@
 #include <grvl/Manager.h>
 #include <grvl/component/CircleProgressBar.h>
 #include <grvl/grvl.h>
-#include <grvl/render/Compositor.h>
-#include <grvl/render/RasterizerState.h>
 
 namespace grvl {
 
@@ -45,30 +43,9 @@ namespace grvl {
         return result;
     }
 
-    void CircleProgressBar::Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
-    {
-        if(!Visible || Width <= 0 || Height <= 0) {
-            return;
-        }
-
-        if(rastState == nullptr) {
-            // TODO: X and Y for the CircleProgressBar are inconsistent relative to the rest of components.
-            // X and Y here signify the center of the circle, while for the rest of components it only shows the
-            // upper-left corner. When this inconsistency which stems from the DrawArc function gets eliminated, we can
-            // remove the method we are in right now altogether in favor of using the one provided by the ProgressBar
-            // class.
-            rastState = compositor.CreateState(ParentRenderX + X - Width / 2, ParentRenderY + Y - Height / 2,
-                                               Width, Height, Format::ARGB8888);
-            Redraw(rastState->GetRasterizer(), Width / 2, Height / 2);
-        }
-
-        rastState->SetPosition(ParentRenderX + X - Width / 2, ParentRenderY + Y - Height / 2);
-        compositor.Enqueue(*rastState);
-    }
-
     void CircleProgressBar::Redraw(Painter& rasterizer, int32_t x, int32_t y)
     {
-        if(!Visible) {
+        if(!Visible || Width <= 0 || Height <= 0) {
             return;
         }
 
@@ -104,9 +81,12 @@ namespace grvl {
             endColor = EndColor;
         }
 
-        rasterizer.DrawArc(x, y, Radius, StartAngle, middleAngle, Thickness, StartColor, endColor);
+        const int32_t centerX = x + Width / 2;
+        const int32_t centerY = y + Height / 2;
+
+        rasterizer.DrawArc(centerX, centerY, Radius, StartAngle, middleAngle, Thickness, StartColor, endColor);
         if(BackgroundColor) { // Do not draw when background is transparent
-            rasterizer.DrawArc(x, y, Radius, middleAngle, EndAngle, Thickness, BackgroundColor, BackgroundColor);
+            rasterizer.DrawArc(centerX, centerY, Radius, middleAngle, EndAngle, Thickness, BackgroundColor, BackgroundColor);
         }
 
         DrawBorderIfNecessary(rasterizer, x, y, Width, Height);

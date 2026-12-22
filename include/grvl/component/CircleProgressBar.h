@@ -26,8 +26,8 @@ namespace grvl {
     ///
     /// XML parameters:
     /// * id                      - widget identifier
-    /// * x                       - widget position on x axis in pixels
-    /// * y                       - widget position on y axis in pixels
+    /// * x                       - x coordinate of the widget's upper-left corner in pixels
+    /// * y                       - y coordinate of the widget's upper-left corner in pixels
     /// * width                   - widget width in pixels
     /// * height                  - widget height in pixels
     /// * visible                 - indicates if the widget is visible
@@ -89,7 +89,6 @@ namespace grvl {
 
         static CircleProgressBar* BuildFromXML(XmlElement xml);
 
-        void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
         void Redraw(Painter& rasterizer, int32_t x, int32_t y) override;
 
     private:
