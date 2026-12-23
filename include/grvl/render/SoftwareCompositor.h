@@ -17,10 +17,10 @@
 #ifndef GRVL_SOFTWARE_COMPOSITOR_H_
 #define GRVL_SOFTWARE_COMPOSITOR_H_
 
+#include <deque>
 #include <grvl/render/Compositor.h>
 #include <grvl/render/SoftwareRasterizerState.h>
 #include <memory>
-#include <queue>
 #include <variant>
 #include <vector>
 
@@ -51,6 +51,8 @@ namespace grvl {
         void Enqueue(const RasterizerState& state) override;
         void EnqueueDrawingBound(const DrawingBound& bound) override;
         void EnqueueDrawingBoundPop() override;
+        void EnqueueOpacityLayer(const DrawingBound& bound) override;
+        void EnqueueOpacityLayerEnd(float opacity) override;
         void WaitForQueue() override;
         [[nodiscard]] Painter& GetFramebufferPainter() override;
 
@@ -90,20 +92,30 @@ namespace grvl {
 
     private:
         using DrawingBoundPop = std::monostate;
+        struct OpacityLayerStart {
+            DrawingBound bound;
+        };
+        struct OpacityLayerEnd {
+            float opacity;
+        };
         using QueueItem = std::variant<
             std::reference_wrapper<const RasterizerState>,
             DrawingBound,
-            DrawingBoundPop>;
+            DrawingBoundPop,
+            OpacityLayerStart,
+            OpacityLayerEnd>;
 
         [[nodiscard]] uint8_t* GetDrawBuffer() const;
         void RotateIntoFramebuffer();
 
         void ProcessQueueItem();
         void ProcessRasterizerState(const RasterizerState& state);
+        void StartOpacityLayer(const DrawingBound& bound);
+        void EndOpacityLayer(float opacity);
         void ResetBoundsStack();
         [[nodiscard]] const DrawingBound& BoundsStackTop() const;
 
-        std::queue<QueueItem> queue;
+        std::deque<QueueItem> queue;
         std::stack<DrawingBound> boundsStack;
         int32_t width {}, height {};
         Format format {};
@@ -115,6 +127,17 @@ namespace grvl {
         std::vector<uint32_t> blendRow; // A row of a semi-transparent single color state
         bool rotated { false };
         std::unique_ptr<uint8_t[]> unrotatedBuffer; // What is drawn when rotated
+
+        // Area that the states queued in the opacity layer starting at the front of the queue can draw on
+        DrawingBound OpacityLayerDrawnArea() const;
+
+        struct OpacityLayer {
+            DrawingBound bound; // the part of the screen it covers that anything is drawn on
+            std::vector<uint8_t> background; // What was drawn under the layer before it
+        };
+        // The open layers come first. Kept (not freed) when layers end, to not allocate on every frame of a fade.
+        std::vector<OpacityLayer> layers;
+        size_t openLayers { 0 };
     };
 } // namespace grvl
 

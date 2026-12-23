@@ -507,6 +507,7 @@ namespace grvl {
         };
         Shadow popupShadow;
         Shadow fadeShadow;
+        Shadow screenBackground;
         DelOnCopy<RasterizerState> animateTargetHeaderRastState;
         DelOnCopy<RasterizerState> bgRastState;
         DelOnCopy<RasterizerState> debugDotRastState;

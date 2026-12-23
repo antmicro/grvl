@@ -125,6 +125,7 @@ Each component has the following attributes:
 * activeBorderColor
 * borderType (one of: none, box, top, right, bottom, left)
 * borderArcRadius
+* opacity - opacity of the component and its children, ranging from 0.0 (fully transparent) to 1.0 (fully opaque). Defaults to 1.0. Setting opacity to 0.0 does not remove component or disable input handling.
 * onClick (callback)
 * onPress (callback)
 * onRelease (callback)
@@ -275,6 +276,7 @@ One of: `none`, `box`, `top`, `right`, `bottom`, `left`.
 #### Attributes
 
 * progressBarColor
+* transitionTime - time in milliseconds over which the displayed progress changes to the new value. Defaults to 0 (immediate update).
 
 #### Example
 
@@ -294,6 +296,7 @@ One of: `none`, `box`, `top`, `right`, `bottom`, `left`.
 * radius
 * thickness
 * staticGradient
+* transitionTime
 
 #### Example
 
@@ -312,6 +315,7 @@ Derives all attributes from `Button` with the addition of:
 * onSwitchOFF - callback executed when switching to inactive state
 * stateIndicatorWidth/stateIndicatorHeight - size dimensions of state indicator
 * stateIndicatorArcRadius - arc radius of state indicator
+* transitionTime - time in milliseconds over which the state indicator slides to the other side when the state changes, its colors changing along (default 0: at once; not for a switch drawn with an image)
 * showStateIndicator - defaults to true; set to false for a toggle using the standard Button renderer and click handling (no slide gesture)
 * state - initial ON/OFF state (default false)
 * switchOnBackgroundColor, switchOnTextColor, switchOnIcoColor - latched ON colors in toggle mode; default to the corresponding active colors if omitted
@@ -360,6 +364,8 @@ Derives all attributes from [SwitchButton](#switch-button), but renders its stat
 #### Attributes
 
 * contentId
+* animationEnabled - enables playback of animated images (default true).
+* animationLoop - enables animation looping. If false, playback stops on the last frame (default true).
 
 #### Example
 

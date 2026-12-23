@@ -25,8 +25,6 @@
 #include <grvl/component/Component.h>
 #include <grvl/render/RasterizerState.h>
 
-#include <chrono>
-
 namespace grvl {
     class Manager;
 
@@ -39,6 +37,13 @@ namespace grvl {
     /// * visible                 - indicates if the widget is visible
     ///
     /// * contentId               - identifier of image content to display (default: none)
+    /// * animationEnabled        - plays an animated image (default: true)
+    /// * animationLoop           - loops the animation, otherwise it stops on
+    ///                             its last frame (default: true)
+    ///
+    /// An animated image is played with the timing of its content: the
+    /// duration of each frame, or a fixed frame rate (see
+    /// ImageContent::SetFrameRate()).
     ///
     /// @remark
     /// Width and height of a widget are deduced from image content.
@@ -51,7 +56,6 @@ namespace grvl {
             , Delegate(nullptr)
             , AnimationEnabled(true)
             , AnimationLoop(true)
-            , LastFrameChange(std::chrono::steady_clock::now())
         {
         }
 
@@ -71,7 +75,9 @@ namespace grvl {
 
         bool IsAnimationLoopEnabled() const;
 
-        void RestartAnimation();
+        /// Plays the animation from its first frame, after the given delay
+        /// in milliseconds (staying on the first frame until then).
+        void RestartAnimation(uint32_t delay = 0);
 
         ImageContent* GetContent()
         {
@@ -137,7 +143,11 @@ namespace grvl {
 
         bool AnimationEnabled;
         bool AnimationLoop;
-        std::chrono::steady_clock::time_point LastFrameChange;
+        // When the animation started, in grvl timestamps (it can be ahead,
+        // see RestartAnimation()), set on the next draw if not anchored:
+        // from the active frame, so that the animation carries on from there
+        uint64_t AnimationStart { 0 };
+        bool AnimationAnchored { false };
 
         void updateAnimation();
     };

@@ -15,8 +15,8 @@
         <slider id="horizontal_slider" x="340" y="10" width="100" height="20" scrollColor="#fffcba03" activeBarColor="#ffa903fc" />
         <SwitchButton id="test_switch" x="480" y="10" width="150" height="100" stateIndicatorWidth="90" stateIndicatorHeight="90" textColor="#ffff00ff" backgroundColor="#ffc0c0c0" activeBackgroundColor="#ffffffff" foregroundColor="#ffff0000" activeForegroundColor="#ff00ff00" font="roboto-medium" onSwitchON="SwitchCallback" onSwitchOFF="SwitchCallback" />
         <Checkbox id="test_checkbox" x="480" y="130" width="150" height="100" textColor="#ffff0000" backgroundColor="#ffc0c0c0" activeBackgroundColor="#ffffffff" font="roboto-medium" onSwitchON="CheckboxCallback" onSwitchOFF="CheckboxCallback" />
-        <ProgressBar id="progress_bar" x="670" y="10" width="100" height="20" progressBarColor="#ffffff00" />
-        <CircleProgressBar id="circle_progress_bar" x="660" y="80" width="100" height="100" radius="30" thickness="5" startColor="#fffcba03" endColor="#ffa903fc" />
+        <ProgressBar id="progress_bar" x="670" y="10" width="100" height="20" progressBarColor="#ffffff00" borderArcRadius="5" borderType="box" borderColor="#ff1a1a1a" />
+        <CircleProgressBar id="circle_progress_bar" x="670" y="80" width="100" height="100" radius="30" thickness="5" startColor="#fffcba03" endColor="#ffa903fc" />
 
         <Separator id="test_separator" x="5" y="130" width="210" foregroundColor="#ff7fff7f" />
 

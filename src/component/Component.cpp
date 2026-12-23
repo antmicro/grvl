@@ -20,6 +20,7 @@
 #include <grvl/Misc.h>
 #include <grvl/component/Component.h>
 #include <grvl/grvl.h>
+#include <grvl/render/Compositor.h>
 
 #include <algorithm>
 #include <cassert>
@@ -99,6 +100,7 @@ namespace grvl {
         , onLongPress { other.onLongPress }
         , onLongPressRepeat { other.onLongPressRepeat }
         , Visible { other.Visible }
+        , opacity { other.opacity }
         , BorderColor { other.BorderColor }
         , BorderType { other.BorderType }
         , BorderArcRadius { other.BorderArcRadius }
@@ -134,6 +136,7 @@ namespace grvl {
         childDroppedTouch = other.childDroppedTouch;
         previousResponse = other.previousResponse;
         Visible = other.Visible;
+        opacity = other.opacity;
         BorderColor = other.BorderColor;
         BorderType = other.BorderType;
         BorderArcRadius = other.BorderArcRadius;
@@ -567,6 +570,7 @@ namespace grvl {
         }
 
         this->SetVisible(xml.Attribute("visible").ElseStyle().Parse<bool>().GetOr(true));
+        this->SetOpacity(xml.Attribute("opacity").ElseStyle().Parse<float>().GetOr(1.0f));
 
         SetBackgroundColor(xml.Attribute("backgroundColor").ElseStyle().ParseColor().GetOr(COLOR_ARGB8888_TRANSPARENT));
         SetActiveBackgroundColor(xml.Attribute("activeBackgroundColor").ElseStyle().ParseColor().GetOr(GetBackgroundColor()));
@@ -624,9 +628,111 @@ namespace grvl {
         jsObjectBuilder.AddProperty("borderColor", Component::JSGetBorderColorWrapper, Component::JSSetBorderColorWrapper);
         jsObjectBuilder.AddProperty("activeBorderColor", Component::JSGetActiveBorderColorWrapper, Component::JSSetActiveBorderColorWrapper);
         jsObjectBuilder.AddProperty("visibility", Component::JSGetVisibleWrapper, Component::JSSetVisibleWrapper);
+        jsObjectBuilder.AddProperty("opacity", Component::JSGetOpacityWrapper, Component::JSSetOpacityWrapper);
+        jsObjectBuilder.AttachMemberFunction("FadeIn", Component::JSFadeInWrapper, 3);
+        jsObjectBuilder.AttachMemberFunction("FadeOut", Component::JSFadeOutWrapper, 3);
+        jsObjectBuilder.AttachMemberFunction("FadeTo", Component::JSFadeToWrapper, 4);
         jsObjectBuilder.AttachMemberFunction("Clone", Component::JSCloneWrapper);
         jsObjectBuilder.AttachMemberFunction("AddMetadata", Component::JSAddMetadataWrapper, 2);
         jsObjectBuilder.AttachMemberFunction("GetMetadata", Component::JSGetMetadataWrapper, 1);
+    }
+
+    void Component::SetOpacity(float value)
+    {
+        opacity.Set(std::clamp(value, 0.0f, 1.0f));
+        Manager::GetInstance().ScheduleRedraw();
+    }
+
+    float Component::GetOpacity() const
+    {
+        return opacity.Get();
+    }
+
+    void Component::FadeTo(float value, uint32_t milliseconds, const Event& onEnd, uint32_t delay)
+    {
+        opacity.To(std::clamp(value, 0.0f, 1.0f), milliseconds, onEnd, delay, this);
+    }
+
+    void Component::FadeIn(uint32_t milliseconds, const Event& onEnd, uint32_t delay)
+    {
+        FadeTo(1.0f, milliseconds, onEnd, delay);
+    }
+
+    void Component::FadeOut(uint32_t milliseconds, const Event& onEnd, uint32_t delay)
+    {
+        FadeTo(0.0f, milliseconds, onEnd, delay);
+    }
+
+    void Component::Render(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
+    {
+        if(!Visible) {
+            return;
+        }
+
+        if(opacity.IsRunning()) {
+            compositor.InhibitInactivityThrottling();
+        }
+
+        const float currentOpacity = GetOpacity();
+        if(currentOpacity >= 1.0f) {
+            Draw(compositor, ParentRenderX, ParentRenderY);
+            return;
+        }
+        if(currentOpacity <= 0.0f) {
+            return;
+        }
+
+        const int32_t x = ParentRenderX + X;
+        const int32_t y = ParentRenderY + Y;
+        compositor.EnqueueOpacityLayer({ x, y, x + Width, y + Height });
+        Draw(compositor, ParentRenderX, ParentRenderY);
+        compositor.EnqueueOpacityLayerEnd(currentOpacity);
+    }
+
+    // JS: FadeIn(milliseconds[, onEnd][, delay]), FadeOut(milliseconds[,
+    // onEnd][, delay]) and FadeTo(opacity, milliseconds[, onEnd][, delay]),
+    // onEnd is the name of a function called with the component once the fade
+    // is over (can be left out, or be null or undefined), delay the time in
+    // milliseconds before the fade starts
+    static duk_ret_t JSFade(duk_context* ctx, bool hasTarget, float target)
+    {
+        duk_idx_t arg = 0;
+        if(hasTarget) {
+            target = duk_to_number(ctx, arg++);
+        }
+        const uint32_t milliseconds = duk_to_uint32(ctx, arg++);
+        Event onEnd {};
+        if(duk_is_string(ctx, arg)) {
+            onEnd = Manager::GetInstance().GetOrCreateCallback(duk_get_string(ctx, arg), {});
+            arg++;
+        } else if(duk_is_null_or_undefined(ctx, arg) && duk_is_number(ctx, arg + 1)) {
+            arg++;
+        }
+        const uint32_t delay = duk_is_number(ctx, arg) ? duk_to_uint32(ctx, arg) : 0;
+
+        duk_push_this(ctx);
+        duk_get_prop_string(ctx, -1, JSEngine::C_OBJECT_POINTER_KEY);
+        Component* component = static_cast<Component*>(duk_to_pointer(ctx, -1));
+        if(component) {
+            component->FadeTo(target, milliseconds, onEnd, delay);
+        }
+
+        return 0;
+    }
+
+    duk_ret_t Component::JSFadeInWrapper(duk_context* ctx)
+    {
+        return JSFade(ctx, false, 1.0f);
+    }
+
+    duk_ret_t Component::JSFadeOutWrapper(duk_context* ctx)
+    {
+        return JSFade(ctx, false, 0.0f);
+    }
+
+    duk_ret_t Component::JSFadeToWrapper(duk_context* ctx)
+    {
+        return JSFade(ctx, true, 0.0f);
     }
 
     duk_ret_t Component::JSCloneWrapper(duk_context* ctx)

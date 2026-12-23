@@ -79,6 +79,23 @@ namespace grvl {
         virtual void Enqueue(const RasterizerState& state) = 0;
         virtual void EnqueueDrawingBound(const DrawingBound& bound) = 0;
         virtual void EnqueueDrawingBoundPop() = 0;
+
+        /// Starts a group of the states queued until the matching EnqueueOpacityLayerEnd(), blended as a whole over
+        /// what was drawn before it with an opacity: overlapping states of the group don't show through each other.
+        /// The group is clipped to the given rectangle (and the current drawing bound). Layers can be nested.
+        /// A compositor that doesn't implement layers draws the group opaque.
+        virtual void EnqueueOpacityLayer(const DrawingBound& bound)
+        {
+            EnqueueDrawingBound(bound);
+        }
+
+        /// Ends the group started by the last EnqueueOpacityLayer(), blending it with the given opacity (0.0 - nothing
+        /// of it shows, 1.0 - opaque).
+        virtual void EnqueueOpacityLayerEnd(float opacity)
+        {
+            EnqueueDrawingBoundPop();
+        }
+
         virtual void WaitForQueue() = 0;
         virtual void FinishFrame() = 0;
         [[nodiscard]] virtual Painter& GetFramebufferPainter() = 0;

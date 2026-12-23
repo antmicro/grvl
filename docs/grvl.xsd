@@ -193,6 +193,7 @@
             <xs:complexContent>
                 <xs:extension base="componentType">
                     <xs:attribute name="progressBarColor" type="colorType" />
+                    <xs:attribute name="transitionTime" type="xs:unsignedInt" />
                 </xs:extension>
             </xs:complexContent>
         </xs:complexType>
@@ -210,6 +211,7 @@
                     <xs:attribute name="radius" type="xs:integer" />
                     <xs:attribute name="thickness" type="xs:integer" />
                     <xs:attribute name="staticGradient" type="xs:boolean" />
+                    <xs:attribute name="transitionTime" type="xs:unsignedInt" />
                 </xs:extension>
             </xs:complexContent>
         </xs:complexType>
@@ -234,6 +236,7 @@
                     <xs:attribute name="stateIndicatorWidth" type="xs:integer"/>
                     <xs:attribute name="stateIndicatorHeight" type="xs:integer"/>
                     <xs:attribute name="stateIndicatorArcRadius" type="xs:integer"/>
+                    <xs:attribute name="transitionTime" type="xs:unsignedInt"/>
                     <xs:attribute name="showStateIndicator" type="xs:boolean"/>
                     <xs:attribute name="switchOnBackgroundColor" type="colorType"/>
                     <xs:attribute name="switchOnTextColor" type="colorType"/>
@@ -267,6 +270,8 @@
             <xs:complexContent>
                 <xs:extension base="componentType">
                     <xs:attribute name="contentId" type="idType" />
+                    <xs:attribute name="animationEnabled" type="xs:boolean" />
+                    <xs:attribute name="animationLoop" type="xs:boolean" />
                 </xs:extension>
             </xs:complexContent>
         </xs:complexType>
@@ -388,6 +393,7 @@
         <xs:attribute name="borderType" type="xs:string" />
         <xs:attribute name="borderColor" type="colorType" />
         <xs:attribute name="borderArcRadius" type="xs:float" />
+        <xs:attribute name="opacity" type="xs:float" />
     </xs:complexType>
 
     <!-- Simple types -->

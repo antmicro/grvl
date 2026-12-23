@@ -100,3 +100,47 @@ GUI components can be cloned inside JavaScript code by calling:
 const clone = caller.Clone()
 container.AddElement(clone)
 ```
+
+### Component opacity and fade animations
+
+Every component exposes a readable and writable `opacity` property ranging from `0.0` (fully transparent) to `1.0` (fully opaque).
+
+The following methods animate the opacity of a component and its children:
+
+| Method | Description |
+| --- | --- |
+| `FadeIn(milliseconds[, onEnd][, delay])` | Animates opacity to 1.0. |
+| `FadeOut(milliseconds[, onEnd][, delay])` | Animates opacity to 0.0. |
+| `FadeTo(opacity, milliseconds[, onEnd][, delay])` | Animates opacity to the specified value. |
+
+The duration and optional delay are expressed in milliseconds. The optional `onEnd` argument is the name of a JavaScript callback invoked with the component when the animation completes.
+
+A new fade replaces the current fade and starts from the current opacity. Assigning the `opacity` property stops any fade in progress.
+
+A fully transparent component is not rendered but remains visible in terms of visibility state and continues to receive input.
+
+#### Example
+
+``` javascript
+function ShowBox() {
+    var box = GetElementById("box");
+    box.opacity = 0.0;
+    box.FadeIn(250);
+}
+
+function HideBox() {
+    GetElementById("box").FadeOut(250, "OnFadeComplete");
+}
+
+function OnFadeComplete(component) {
+    component.opacity = 0.0;
+}
+```
+
+A fade can also be started after a delay:
+
+``` javascript
+GetElementById("box").FadeIn(250, 100);
+```
+
+In this example, the animation starts after 100 milliseconds and lasts 250 milliseconds.

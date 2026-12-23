@@ -14,11 +14,14 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+#include <cstdint>
 #include <grvl/Manager.h>
 #include <grvl/component/ProgressBar.h>
 #include <grvl/grvl.h>
 #include <grvl/render/Compositor.h>
 #include <grvl/render/RasterizerState.h>
+
+#include <algorithm>
 
 namespace grvl {
 
@@ -26,18 +29,17 @@ namespace grvl {
 
     void ProgressBar::SetProgressValue(float value)
     {
-        if(value < 0) {
-            value = 0;
-        } else if(value > progressMax) {
-            value = progressMax;
+        value = std::clamp(value, 0.0f, static_cast<float>(progressMax));
+        if(TransitionTime == 0) {
+            ProgressValue.Set(value);
+        } else if(value != ProgressValue.GetTarget()) {
+            ProgressValue.To(value, TransitionTime);
         }
-        ProgressValue = value;
-        InvalidateState();
     }
 
-    int32_t ProgressBar::GetProgressValue() const
+    float ProgressBar::GetProgressValue() const
     {
-        return ProgressValue;
+        return ProgressValue.GetTarget();
     }
 
     ProgressBar* ProgressBar::BuildFromXML(XmlElement xml)
@@ -46,6 +48,7 @@ namespace grvl {
         result->InitFromXML(xml);
 
         result->SetForegroundColor(xml.Attribute("progressBarColor").ElseStyle().ParseColor().GetOr(COLOR_ARGB8888_WHITE));
+        result->SetTransitionTime(xml.Attribute("transitionTime").ElseStyle().Parse<uint32_t>().GetOr(0));
 
         return result;
     }
@@ -56,10 +59,15 @@ namespace grvl {
             return;
         }
 
-        if(rastState == nullptr) {
+        if(ProgressValue.IsRunning()) {
+            compositor.InhibitInactivityThrottling();
+        }
+        const float shown = ProgressValue.Get();
+        if(rastState == nullptr || shown != drawnProgress) {
             rastState = compositor.CreateState(ParentRenderX + X, ParentRenderY + Y, Width, Height,
                                                Format::ARGB8888);
             Redraw(rastState->GetRasterizer(), 0, 0);
+            drawnProgress = shown;
         }
 
         rastState->SetPosition(ParentRenderX + X, ParentRenderY + Y);
@@ -77,12 +85,20 @@ namespace grvl {
         } else {
             rasterizer.FillRectangle(x, y, Width, Height, BackgroundColor);
         }
-        DrawBorderIfNecessary(rasterizer, x, y, Width, Height);
 
-        int barWidth = (Width) * ((ProgressValue) / 100.0f);
+        const int32_t barWidth = Width * (ProgressValue.Get() / progressMax);
         if(barWidth > 0) {
-            rasterizer.FillRectangle(x, y, barWidth, Height, ForegroundColor);
+            if(BorderArcRadius > 0 && BorderType == BorderTypeBits::BOX) {
+                const uint32_t radius = std::min({ BorderArcRadius,
+                                                   static_cast<uint32_t>(barWidth / 2),
+                                                   static_cast<uint32_t>(Height / 2) });
+                rasterizer.FillRoundRectangle(x, y, barWidth, Height, ForegroundColor, radius);
+            } else {
+                rasterizer.FillRectangle(x, y, barWidth, Height, ForegroundColor);
+            }
         }
+
+        DrawBorderIfNecessary(rasterizer, x, y, Width, Height);
     }
 
     void ProgressBar::PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder)

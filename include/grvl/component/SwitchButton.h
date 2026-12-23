@@ -21,6 +21,7 @@
 #include <grvl/JSObjectBuilder.h>
 #include <grvl/Misc.h>
 #include <grvl/Painter.h>
+#include <grvl/Transition.h>
 #include <grvl/component/AbstractButton.h>
 #include <grvl/component/Button.h>
 #include <grvl/render/RasterizerState.h>
@@ -113,6 +114,12 @@ namespace grvl {
         uint32_t GetSwitchOnTextColor() const { return switchOnTextColor.value_or(ActiveTextColor); }
         uint32_t GetSwitchOnIcoColor() const { return switchOnIcoColor.value_or(ActiveIcoColor); }
 
+        /// With a transition time (the transitionTime attribute, in milliseconds), the state indicator of a switch
+        /// slides from one side to the other when its state changes, its colors changing along. Not for a switch
+        /// drawn with an image, or for a toggle.
+        void SetTransitionTime(uint32_t milliseconds) { transitionTime = milliseconds; }
+        uint32_t GetTransitionTime() const { return transitionTime; }
+
         static SwitchButton* BuildFromXML(XmlElement xml);
 
         void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
@@ -136,8 +143,16 @@ namespace grvl {
         virtual void DrawActiveState(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY, int32_t RenderWidth, int32_t RenderHeight);
         virtual void DrawInactiveState(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY, int32_t RenderWidth, int32_t RenderHeight);
 
+        // Draws the switch with its indicator on the way from off (0.0) to on (1.0)
+        void DrawSlidingState(Painter& painter, int32_t RenderX, int32_t RenderY, int32_t RenderWidth, int32_t RenderHeight, float on);
+
         bool switchState { false };
         bool previousSwitchState { false };
+        // where the indicator is, from off (0.0) to on (1.0), sliding with a transition time
+        Transition indicatorPosition { 0.0f, Transition::EaseOut };
+        uint32_t transitionTime { 0 };
+        // the indicatorPosition drawn on rastState: it is drawn again when it changes
+        float drawnIndicatorPosition { -1.0f };
         Event onSwitchON {};
         Event onSwitchOFF {};
 

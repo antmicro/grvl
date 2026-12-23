@@ -276,7 +276,7 @@ namespace grvl {
                         DrawHLine = true;
                     }
 
-                    Elements[i]->Draw(compositor, ParentRenderX + X, ParentRenderY + Y - tempScroll);
+                    Elements[i]->Render(compositor, ParentRenderX + X, ParentRenderY + Y - tempScroll);
 
                     if(i == Elements.size() - 1) {
                         DrawHLine = false;

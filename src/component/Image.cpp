@@ -18,6 +18,7 @@
 #include <grvl/Manager.h>
 #include <grvl/Painter.h>
 #include <grvl/component/Image.h>
+#include <grvl/grvl.h>
 #include <grvl/render/Compositor.h>
 
 namespace grvl {
@@ -26,13 +27,17 @@ namespace grvl {
         return new Image(*this);
     }
 
+    static uint64_t Now()
+    {
+        return grvl::Callbacks()->get_timestamp();
+    }
+
     void Image::SetActiveFrame(uint32_t activeFrame)
     {
         ImageContent* content = GetContent();
-
         if(content && activeFrame < content->GetNumberOfFrames()) {
             ActiveFrame = activeFrame;
-            LastFrameChange = std::chrono::steady_clock::now();
+            AnimationAnchored = false;
         }
     }
 
@@ -44,7 +49,7 @@ namespace grvl {
     void Image::SetAnimationEnabled(bool enabled)
     {
         AnimationEnabled = enabled;
-        LastFrameChange = std::chrono::steady_clock::now();
+        AnimationAnchored = false;
     }
 
     bool Image::IsAnimationEnabled() const
@@ -62,11 +67,12 @@ namespace grvl {
         return AnimationLoop;
     }
 
-    void Image::RestartAnimation()
+    void Image::RestartAnimation(uint32_t delay)
     {
         ActiveFrame = 0;
         AnimationEnabled = true;
-        LastFrameChange = std::chrono::steady_clock::now();
+        AnimationStart = Now() + delay;
+        AnimationAnchored = true;
     }
 
     void Image::updateAnimation()
@@ -75,29 +81,20 @@ namespace grvl {
             return;
         }
 
-        auto content = Delegate->Get();
-        auto now = std::chrono::steady_clock::now();
-        auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - LastFrameChange).count();
+        const ImageContent* content = Delegate->Get();
+        const uint64_t now = Now();
+        if(!AnimationAnchored) {
+            AnimationStart = now - content->GetFrameStart(ActiveFrame);
+            AnimationAnchored = true;
+        }
+        if(now < AnimationStart) {
+            return; // delayed, not started yet
+        }
 
-        while(AnimationEnabled) {
-            const uint32_t duration = content->GetFrameDuration(ActiveFrame);
-            if(duration == 0 || elapsed < duration) {
-                break;
-            }
-
-            elapsed -= duration;
-            LastFrameChange += std::chrono::milliseconds(duration);
-
-            if(ActiveFrame + 1 < content->GetNumberOfFrames()) {
-                ++ActiveFrame;
-                continue;
-            }
-
-            if(AnimationLoop) {
-                ActiveFrame = 0;
-            } else {
-                AnimationEnabled = false;
-            }
+        bool over = false;
+        ActiveFrame = content->GetFrameAt(now - AnimationStart, AnimationLoop, &over);
+        if(over) {
+            AnimationEnabled = false;
         }
     }
 
@@ -111,6 +108,8 @@ namespace grvl {
             std::string name = contentId.GetOr("");
             man.BindImageContentToImage(name.c_str(), result);
         }
+        result->SetAnimationEnabled(xml.Attribute("animationEnabled").Parse<bool>().GetOr(true));
+        result->SetAnimationLoop(xml.Attribute("animationLoop").Parse<bool>().GetOr(true));
         return result;
     }
 
@@ -134,13 +133,13 @@ namespace grvl {
         int32_t RenderX = ParentRenderX + X;
         int32_t RenderY = ParentRenderY + Y;
 
-        rastState = compositor.CreateState(RenderX, RenderY, *content, ActiveFrame);
-        compositor.Enqueue(*rastState);
-
         updateAnimation();
         if(IsAnimationEnabled()) {
             compositor.InhibitInactivityThrottling();
         }
+
+        rastState = compositor.CreateState(RenderX, RenderY, *content, ActiveFrame);
+        compositor.Enqueue(*rastState);
     }
 
     void Image::Redraw(Painter& painter, int32_t ParentRenderX, int32_t ParentRenderY)
@@ -186,7 +185,7 @@ namespace grvl {
         RemoveDelegate();
 
         ActiveFrame = 0;
-        LastFrameChange = std::chrono::steady_clock::now();
+        AnimationAnchored = false;
         Delegate = delegate;
     }
 
@@ -198,7 +197,7 @@ namespace grvl {
             .AddProperty("activeFrame", Image::JSGetActiveFrameWrapper, Image::JSSetActiveFrameWrapper)
             .AddProperty("animationEnabled", Image::JSGetAnimationEnabledWrapper, Image::JSSetAnimationEnabledWrapper)
             .AddProperty("animationLoop", Image::JSGetAnimationLoopWrapper, Image::JSSetAnimationLoopWrapper)
-            .AttachMemberFunction("RestartAnimation", Image::JSRestartAnimationWrapper);
+            .AttachMemberFunction("RestartAnimation", Image::JSRestartAnimationWrapper, 1);
     }
 
     duk_ret_t Image::JSRestartAnimationWrapper(duk_context* ctx)
@@ -209,7 +208,7 @@ namespace grvl {
         auto* image = static_cast<Image*>(duk_to_pointer(ctx, -1));
 
         if(image) {
-            image->RestartAnimation();
+            image->RestartAnimation(duk_is_number(ctx, 0) ? duk_to_uint32(ctx, 0) : 0);
         }
 
         return JSEngine::NO_RETURN_VALUE;

@@ -14,6 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+#include <cstdint>
 #include <grvl/Manager.h>
 #include <grvl/component/CircleProgressBar.h>
 #include <grvl/grvl.h>
@@ -40,6 +41,8 @@ namespace grvl {
             result->UseProportionalGradient();
         }
 
+        result->SetTransitionTime(xml.Attribute("transitionTime").ElseStyle().Parse<uint32_t>().GetOr(0));
+
         return result;
     }
 
@@ -49,9 +52,11 @@ namespace grvl {
             return;
         }
 
+        const float progress = ProgressValue.Get();
+
         int middleAngle = (EndAngle - StartAngle);
         static constexpr auto progressFull = 100;
-        middleAngle = StartAngle + (float)middleAngle * ((float)ProgressValue / progressFull);
+        middleAngle = StartAngle + (float)middleAngle * (progress / progressFull);
 
         uint32_t endColor = 0;
 
@@ -62,16 +67,16 @@ namespace grvl {
             static constexpr auto blue = 0x000000FF;
             // NOLINTBEGIN
             float alphaEnd = (float)(((int32_t)(EndColor & alpha) >> 24) - ((int32_t)(StartColor & alpha) >> 24))
-                    * ((float)ProgressValue / progressFull)
+                    * (progress / progressFull)
                 + ((int32_t)(StartColor & alpha) >> 24);
             float redEnd = (float)(((int32_t)(EndColor & red) >> 16) - ((int32_t)(StartColor & red) >> 16))
-                    * ((float)ProgressValue / progressFull)
+                    * (progress / progressFull)
                 + ((int32_t)(StartColor & red) >> 16);
             float greenEnd = (float)(((int32_t)(EndColor & green) >> 8) - ((int32_t)(StartColor & green) >> 8))
-                    * ((float)ProgressValue / progressFull)
+                    * (progress / progressFull)
                 + ((int32_t)(StartColor & green) >> 8);
             float blueEnd = (float)(((int32_t)(EndColor & blue) >> 0) - ((int32_t)(StartColor & blue) >> 0))
-                    * ((float)ProgressValue / progressFull)
+                    * (progress / progressFull)
                 + ((int32_t)(StartColor & blue) >> 0);
 
             endColor = (uint32_t)(alphaEnd) << 24 | (uint32_t)(redEnd) << 16 | (uint32_t)(greenEnd) << 8

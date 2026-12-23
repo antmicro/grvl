@@ -19,6 +19,7 @@
 
 #include <grvl/Misc.h>
 #include <grvl/Painter.h>
+#include <grvl/Transition.h>
 #include <grvl/component/Component.h>
 #include <grvl/render/RasterizerState.h>
 
@@ -51,8 +52,16 @@ namespace grvl {
         {
         }
 
+        /// Sets the progress (0 - 100). With a transition time (the
+        /// transitionTime attribute, in milliseconds), the bar glides from
+        /// the value shown to the new one.
         void SetProgressValue(float value);
-        int32_t GetProgressValue() const;
+
+        /// @return Progress set (0 - 100), possibly still gliding to it.
+        float GetProgressValue() const;
+
+        void SetTransitionTime(uint32_t milliseconds) { TransitionTime = milliseconds; }
+        uint32_t GetTransitionTime() const { return TransitionTime; }
 
         static ProgressBar* BuildFromXML(XmlElement xml);
 
@@ -65,7 +74,11 @@ namespace grvl {
         GENERATE_DUK_FLOAT_SETTER(ProgressBar, ProgressValue, SetProgressValue)
 
     protected:
-        float ProgressValue { 0.0f };
+        // value shown, gliding to the one set
+        Transition ProgressValue { 0.0f, Transition::EaseOut };
+        uint32_t TransitionTime { 0 };
+        // the value shown on rastState: it is drawn again when the one shown changes
+        float drawnProgress { -1.0f };
 
         void InvalidateState() override;
 

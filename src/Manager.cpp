@@ -17,6 +17,7 @@
 #include <grvl/JSEngine.h>
 #include <grvl/Manager.h>
 #include <grvl/ParsingUtils.h>
+#include <grvl/Transition.h>
 #include <grvl/XMLPreprocessor.h>
 
 #include <cassert>
@@ -593,7 +594,8 @@ namespace grvl {
             || keyActive
             || timeoutedPopupMode
             || TouchEvent.GetState() != Touch::Idle
-            || compositor->InhibitionRequested();
+            || compositor->InhibitionRequested()
+            || Transition::AnyRunning();
     }
 
     Manager& Manager::AddFontToFontContainer(const std::string& name, Font* font)
@@ -1016,9 +1018,11 @@ namespace grvl {
                 break;
             }
             case Refreshing: {
+                DrawShadowBuffer(screenBackground, 0xFF);
+
                 if(ActiveScreen) {
                     ActiveScreen->SetSize(width, height - GetTotalHeadersHeight() - GetBottomPanelHeight());
-                    ActiveScreen->Draw(*compositor, 0, GetTotalHeadersHeight());
+                    ActiveScreen->Render(*compositor, 0, GetTotalHeadersHeight());
                 }
                 break;
             }
@@ -1029,15 +1033,15 @@ namespace grvl {
         }
 
         if(TopPanel && TopPanel->IsVisible() && GetGlobalTopPanelVisibility()) {
-            TopPanel->Draw(*compositor, 0, 0);
+            TopPanel->Render(*compositor, 0, 0);
         }
 
         if(ActiveScreen && ActiveScreen->GetHeader() && ActiveScreen->GetHeader()->IsVisible()) {
-            ActiveScreen->GetHeader()->Draw(*compositor, 0, GetTopPanelHeight());
+            ActiveScreen->GetHeader()->Render(*compositor, 0, GetTopPanelHeight());
         }
 
         if(BottomPanel && BottomPanel->IsVisible()) {
-            BottomPanel->Draw(*compositor, 0, height - GetBottomPanelHeight());
+            BottomPanel->Render(*compositor, 0, height - GetBottomPanelHeight());
         }
 
         if(ActiveScreen && ActiveScreen->GetCollectionSize() > 0) {
@@ -1046,7 +1050,7 @@ namespace grvl {
 
         if(CurrentPopup && CurrentPopup->IsVisible()) {
             DrawShadowBuffer(popupShadow, 0x7F);
-            CurrentPopup->Draw(*compositor, 0, 0);
+            CurrentPopup->Render(*compositor, 0, 0);
         }
 
         ApplyTransparency();
@@ -1768,6 +1772,10 @@ namespace grvl {
                 ActiveScreen->LongPressRepeatKey(activeKey.name.c_str());
             }
         }
+
+        // end the transitions (e.g. fades) that are over, queuing their end
+        // events
+        Transition::UpdateAll();
 
         // process events
         ProcessEvents();
