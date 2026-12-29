@@ -1330,7 +1330,6 @@ namespace grvl {
     {
         ud = udev_new();
         li = libinput_udev_create_context(&interface, nullptr, ud);
-        libinput_udev_assign_seat(li, "seat0");
 
         bool driver_found = false;
 
@@ -1485,13 +1484,26 @@ namespace grvl {
         });
 
         input_thread = std::thread([this]() -> void {
+            bool seat_pending = true;
             while(thread_run) {
                 if(vt_suspended) {
                     std::this_thread::sleep_for(std::chrono::milliseconds(suspend_sleep_time_ms));
                     continue;
                 }
+                if(seat_pending && access("/run/udev/control", F_OK) != 0) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                    continue;
+                }
                 std::lock_guard<std::mutex> lock(input_mutex);
                 if(!vt_suspended || !monitor_active) {
+                    if(seat_pending) {
+                        if(libinput_udev_assign_seat(li, "seat0") != 0) {
+                            Log(ERROR, "Failed to assign libinput seat0");
+                            return;
+                        }
+                        seat_pending = false;
+                        Log(INFO, "Assigned libinput seat0");
+                    }
                     HandleInput();
                 }
             }
