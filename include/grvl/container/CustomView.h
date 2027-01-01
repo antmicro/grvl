@@ -60,6 +60,8 @@ namespace grvl {
         virtual void PrepareToClose();
 
     private:
+        void InvalidateState() override;
+
         DelOnCopy<RasterizerState> bgRastState;
     };
 

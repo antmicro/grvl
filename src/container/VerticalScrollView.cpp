@@ -400,6 +400,7 @@ namespace grvl {
     void VerticalScrollView::SetSplitLineColor(uint32_t color)
     {
         SplitLineColor = color;
+        splitLines.clear();
     }
 
     Touch::TouchResponse VerticalScrollView::ProcessTouch(const Touch& tp, int32_t ParentRenderX, int32_t ParentRenderY,

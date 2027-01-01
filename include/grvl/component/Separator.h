@@ -48,6 +48,8 @@ namespace grvl {
         void Redraw(Painter& rasterizer, int32_t x, int32_t y) override;
 
     private:
+        void InvalidateState() override;
+
         DelOnCopy<RasterizerState> rastState;
     };
 

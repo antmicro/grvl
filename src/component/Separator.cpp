@@ -35,6 +35,12 @@ namespace grvl {
         return result;
     }
 
+    void Separator::InvalidateState()
+    {
+        Component::InvalidateState();
+        rastState = nullptr;
+    }
+
     void Separator::Draw(Compositor& compositor, int32_t ParentX, int32_t ParentY)
     {
         if(rastState == nullptr) {

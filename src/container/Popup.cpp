@@ -76,6 +76,12 @@ namespace grvl {
         return parent;
     }
 
+    void Popup::InvalidateState()
+    {
+        Container::InvalidateState();
+        backgroundState = nullptr;
+    }
+
     void Popup::Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
     {
         if(!Visible || Width <= 0 || Height <= 0) {

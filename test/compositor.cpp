@@ -383,3 +383,47 @@ TEST_CASE("Components redraw their state after a visual setter", "[compositor]")
         REQUIRE(countPixels(0xFF000000) < width * height);
     }
 }
+
+TEST_CASE("Components redraw what they cache when a color changes", "[compositor]")
+{
+    gui_callbacks_t callbacks {};
+    grvl::grvl::Init(&callbacks);
+    auto* compositor = grvl::test::InitializeManager(40, 40, Format::ARGB8888);
+    Manager& manager = Manager::GetInstance();
+    REQUIRE(manager.BuildFromXMLString(R"XML(
+        <doc>
+            <customView id="home" backgroundColor="#FF000001">
+                <separator id="separator" x="0" y="5" width="20" foregroundColor="#FF000002"/>
+                <ListView id="list" x="0" y="10" width="20" height="30" splitLineColor="#FF000003">
+                    <ListItem id="first" height="10" backgroundColor="#FF000009"/>
+                    <ListItem id="second" height="10" backgroundColor="#FF000009"/>
+                </ListView>
+            </customView>
+            <popup id="popup" x="30" y="30" width="10" height="10" backgroundColor="#FF000004"/>
+        </doc>
+    )XML") != -1);
+    manager.InitializationFinished();
+    manager.SetActiveScreen("home", 0);
+
+    const auto pixel = [&](int x, int y) {
+        manager.MainLoopIteration();
+        // FinishFrame() swapped the buffers
+        return reinterpret_cast<const uint32_t*>(compositor->GetFramebufferPointer(1))[y * 40 + x] & 0x00FFFFFF;
+    };
+
+    REQUIRE(pixel(30, 2) == 1);
+    REQUIRE(pixel(5, 5) == 2);
+    REQUIRE(pixel(5, 19) == 3);
+
+    manager.GetActiveScreen()->SetBackgroundColor(0xFF000011);
+    manager.FindElementInTheActiveScreenById("separator")->SetForegroundColor(0xFF000012);
+    dynamic_cast<ListView*>(manager.FindElementInTheActiveScreenById("list"))->SetSplitLineColor(0xFF000013);
+    REQUIRE(pixel(30, 2) == 0x11);
+    REQUIRE(pixel(5, 5) == 0x12);
+    REQUIRE(pixel(5, 19) == 0x13);
+
+    manager.ShowPopup("popup");
+    REQUIRE(pixel(35, 35) == 4);
+    manager.GetPopupFromContainer("popup")->SetBackgroundColor(0xFF000014);
+    REQUIRE(pixel(35, 35) == 0x14);
+}

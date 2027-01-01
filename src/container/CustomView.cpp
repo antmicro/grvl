@@ -120,6 +120,12 @@ namespace grvl {
         AbstractView::OnRelease();
     }
 
+    void CustomView::InvalidateState()
+    {
+        AbstractView::InvalidateState();
+        bgRastState = nullptr;
+    }
+
     void CustomView::Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
     {
         if(!Visible || Width <= 0 || Height <= 0) {

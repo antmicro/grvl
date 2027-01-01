@@ -83,6 +83,8 @@ namespace grvl {
     protected:
         Label* Message { nullptr };
         uint64_t PopupTimestamp { 0 };
+        void InvalidateState() override;
+
         DelOnCopy<RasterizerState> backgroundState;
     };
 
