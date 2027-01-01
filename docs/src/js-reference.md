@@ -62,8 +62,31 @@ These functions can be called from any place in JavaScript code:
 - `SetActiveScreen(screenID)` - sets screen with given ID as active
 - `GetTopPanel()` - returns top panel component
 - `GetBottomPanel()` - returns bottom panel component
+- `setTimeout(function, milliseconds, ...arguments)` - calls a function once, after the given time, see [below](#timers)
+- `setInterval(function, milliseconds, ...arguments)` - calls a function again and again, with the given time between the calls
+- `clearTimeout(id)`, `clearInterval(id)` - stops a timer
 - `GetPointer()` - returns an object that describes the pointer, see [below](#pointer)
 - `GetPrefabById(prefabID)` - returns prefab with given ID if available
+
+#### Timers
+
+`setTimeout()` and `setInterval()` work like in a browser. They return the id of the timer, for `clearTimeout()` and `clearInterval()`:
+
+```javascript
+function ShowToast(text) {
+    var toast = GetElementById("toast");
+    toast.text = text;
+    toast.visibility = true;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(HideToast, 5000);
+}
+
+setInterval(UpdateClock, 1000);
+```
+
+The functions are called by the main loop, so never during another callback, and not more often than the main loop runs.
+The screen is redrawn after the call, also when it is idle.
+The time comes from the `get_timestamp` callback of the platform.
 
 #### Pointer
 

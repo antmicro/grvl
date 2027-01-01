@@ -55,6 +55,11 @@ namespace grvl {
         static void RememberObject(void* objectPtr);
         static void ForgetObject(void* objectPtr);
 
+        /// Calls the functions whose setTimeout() or setInterval() is due. Called by the Manager on every main loop
+        /// iteration.
+        /// @return Whether any was called.
+        static bool ProcessTimers();
+
         static duk_ret_t Print(duk_context* ctx);
         static duk_ret_t GetElementById(duk_context* ctx);
         static duk_ret_t ShowPopup(duk_context* ctx);
@@ -67,6 +72,9 @@ namespace grvl {
         static duk_ret_t ScheduleRedraw(duk_context* ctx);
         static duk_ret_t GetViewport(duk_context* ctx);
         static duk_ret_t GetPointer(duk_context* ctx);
+        static duk_ret_t SetTimeout(duk_context* ctx);
+        static duk_ret_t SetInterval(duk_context* ctx);
+        static duk_ret_t ClearTimer(duk_context* ctx);
 
         static constexpr duk_ret_t NO_RETURN_VALUE { 0 };
         static constexpr duk_ret_t RETURN_VALUE_PRESENT { 1 };
@@ -92,6 +100,21 @@ namespace grvl {
 
         static void PushRemeberedObjectsArray(duk_context* ctx);
         static constexpr const char* STASH_REMEBERED_OBJECTS_KEY { "rememberedObjects" };
+
+        struct Timer {
+            uint32_t id;
+            uint64_t due;
+            uint32_t interval; // 0 for setTimeout()
+        };
+
+        // In the order they were started. The functions and their arguments are in the heap stash, by the id.
+        inline static std::vector<Timer> timers;
+        inline static uint32_t lastTimerId { 0 };
+
+        static duk_ret_t StartTimer(duk_context* ctx, bool repeat);
+        static void RemoveTimer(uint32_t id);
+        static void CallTimerFunction(uint32_t id);
+        static constexpr const char* STASH_TIMERS_KEY { "timers" };
     };
 
 } /* namespace grvl */

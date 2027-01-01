@@ -956,6 +956,7 @@ namespace grvl {
             last_request_timestamp.load());
 
         return now - last_timestamp < active_render_timeout_ms
+            || frame_requested
             || now - last_redraw_timestamp.load() >= idle_render_interval_ms
             || NeedsFrames();
     }
@@ -988,6 +989,7 @@ namespace grvl {
     void Manager::Draw()
     {
         last_redraw_timestamp.store(grvl::Callbacks()->get_timestamp());
+        frame_requested = false;
         compositor->ClearInactivityInhibition();
 
         switch(ManagerState) {
@@ -1942,6 +1944,12 @@ namespace grvl {
         // what is under a pointer that doesn't move can change too, e.g. when a popup opens
         if(pointerPresent || !hoverPath.empty()) {
             UpdateHover();
+        }
+
+        // What a timer changes has to be drawn. ScheduleRedraw() would keep drawing for a while, so with e.g. a clock
+        // ticking each second the screen would never be idle.
+        if(JSEngine::ProcessTimers()) {
+            frame_requested = true;
         }
 
         // process events

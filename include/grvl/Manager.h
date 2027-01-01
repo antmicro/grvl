@@ -477,6 +477,8 @@ namespace grvl {
         Atomic<uint64_t> last_request_timestamp { 0 };
         Atomic<uint64_t> last_redraw_timestamp { 0 };
 
+        // a frame is needed, but not the ones after it
+        bool frame_requested = false;
         bool throttle_on_idle = false;
         uint64_t idle_render_interval_ms = 250;
         uint64_t active_render_timeout_ms = 1000;

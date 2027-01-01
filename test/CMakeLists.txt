@@ -27,6 +27,7 @@ add_executable(tests
     pointer_events.cpp
     linux_desktop.cpp
     component_order.cpp
+    timers.cpp
 )
 
 target_link_libraries(tests PRIVATE grvl Catch2::Catch2WithMain)

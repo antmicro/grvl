@@ -19,10 +19,12 @@
 #include <grvl/Manager.h>
 #include <grvl/component/Component.h>
 
+#include <algorithm>
 #include <duktape.h>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <vector>
 
 static void* guarded_realloc(void* udata, void* ptr, duk_size_t size)
@@ -66,6 +68,9 @@ namespace grvl {
         duk_push_heap_stash(ctx);
         duk_push_array(ctx);
         duk_put_prop_literal(ctx, -2, STASH_REMEBERED_OBJECTS_KEY);
+        duk_push_bare_object(ctx);
+        duk_put_prop_string(ctx, -2, STASH_TIMERS_KEY);
+        timers.clear();
     }
 
     void JSEngine::RegisterBasicAPIFunctions()
@@ -82,6 +87,10 @@ namespace grvl {
         AddGlobalFunction("GetPrefabById", JSEngine::GetPrefabById, 1);
         AddGlobalFunction("GetViewport", JSEngine::GetViewport, 0);
         AddGlobalFunction("GetPointer", JSEngine::GetPointer, 0);
+        AddGlobalFunction("setTimeout", JSEngine::SetTimeout, DUK_VARARGS);
+        AddGlobalFunction("setInterval", JSEngine::SetInterval, DUK_VARARGS);
+        AddGlobalFunction("clearTimeout", JSEngine::ClearTimer, 1);
+        AddGlobalFunction("clearInterval", JSEngine::ClearTimer, 1);
     }
 
     void JSEngine::AddGlobalFunction(const char* functionName, duk_c_function func, duk_idx_t nargs)
@@ -120,6 +129,7 @@ namespace grvl {
 
     void JSEngine::Destroy()
     {
+        timers.clear();
         duk_destroy_heap(ctx);
     }
 
@@ -304,6 +314,117 @@ namespace grvl {
             lowestMaybeEmptyRememberedObjectIdx = idx;
         }
         duk_pop(ctx);
+    }
+
+    duk_ret_t JSEngine::StartTimer(duk_context* ctx, bool repeat)
+    {
+        duk_require_function(ctx, 0);
+
+        // No negative time. An interval of 0 marks a setTimeout(), so the shortest one is 1.
+        const double delay = duk_is_undefined(ctx, 1) ? 0.0 : duk_to_number(ctx, 1);
+        const uint32_t milliseconds = delay > 0.0 ? static_cast<uint32_t>(std::min(delay, 2147483647.0)) : 0;
+        const uint32_t interval = repeat ? std::max(milliseconds, 1u) : 0;
+        const uint32_t id = ++lastTimerId;
+
+        // keep [function, arguments...] in the stash
+        const duk_idx_t count = duk_get_top(ctx);
+        duk_push_heap_stash(ctx);
+        duk_get_prop_string(ctx, -1, STASH_TIMERS_KEY);
+        const duk_idx_t call = duk_push_array(ctx);
+        duk_uarridx_t length = 0;
+        for(duk_idx_t argument = 0; argument < count; ++argument) {
+            if(argument != 1) {
+                duk_dup(ctx, argument);
+                duk_put_prop_index(ctx, call, length++);
+            }
+        }
+        duk_put_prop_index(ctx, -2, id);
+
+        timers.push_back({ id, grvl::Callbacks()->get_timestamp() + std::max(milliseconds, interval), interval });
+        duk_push_uint(ctx, id);
+        return RETURN_VALUE_PRESENT;
+    }
+
+    duk_ret_t JSEngine::SetTimeout(duk_context* ctx)
+    {
+        return StartTimer(ctx, false);
+    }
+
+    duk_ret_t JSEngine::SetInterval(duk_context* ctx)
+    {
+        return StartTimer(ctx, true);
+    }
+
+    duk_ret_t JSEngine::ClearTimer(duk_context* ctx)
+    {
+        if(duk_is_number(ctx, 0)) {
+            RemoveTimer(duk_to_uint32(ctx, 0));
+        }
+        return NO_RETURN_VALUE;
+    }
+
+    void JSEngine::RemoveTimer(uint32_t id)
+    {
+        timers.erase(std::remove_if(timers.begin(), timers.end(), [id](const Timer& timer) { return timer.id == id; }), timers.end());
+
+        duk_push_heap_stash(ctx);
+        duk_get_prop_string(ctx, -1, STASH_TIMERS_KEY);
+        duk_del_prop_index(ctx, -1, id);
+        duk_pop_2(ctx);
+    }
+
+    void JSEngine::CallTimerFunction(uint32_t id)
+    {
+        Stopwatch watch {};
+
+        const duk_idx_t top = duk_get_top(ctx);
+        duk_push_heap_stash(ctx);
+        duk_get_prop_string(ctx, -1, STASH_TIMERS_KEY);
+        duk_get_prop_index(ctx, -1, id);
+        const duk_idx_t call = duk_get_top_index(ctx);
+        const duk_uarridx_t length = duk_get_length(ctx, call);
+        duk_require_stack(ctx, length);
+        for(duk_uarridx_t index = 0; index < length; ++index) {
+            duk_get_prop_index(ctx, call, index);
+        }
+        if(duk_pcall(ctx, length - 1) != 0) {
+            Log(ERROR, "Error in a function called by a timer: %s", duk_safe_to_string(ctx, -1));
+        }
+        duk_set_top(ctx, top);
+
+        Manager::GetInstance().perf.js_time_this_frame += watch.stop();
+    }
+
+    bool JSEngine::ProcessTimers()
+    {
+        if(timers.empty()) {
+            return false;
+        }
+
+        // Only the timers of this moment, a function can start and clear others
+        const uint64_t now = grvl::Callbacks()->get_timestamp();
+        std::vector<Timer> due;
+        std::copy_if(timers.begin(), timers.end(), std::back_inserter(due), [now](const Timer& timer) { return timer.due <= now; });
+        std::stable_sort(due.begin(), due.end(), [](const Timer& a, const Timer& b) { return a.due < b.due; });
+
+        bool called = false;
+        for(const Timer& timer : due) {
+            const auto running = std::find_if(timers.begin(), timers.end(), [&timer](const Timer& other) { return other.id == timer.id; });
+            if(running == timers.end()) {
+                continue; // cleared by one of the functions before
+            }
+
+            if(timer.interval != 0) {
+                // Keep the pace, but don't catch up on what was missed in a longer pause
+                running->due = std::max(timer.due + timer.interval, now + 1);
+            }
+            CallTimerFunction(timer.id);
+            if(timer.interval == 0) {
+                RemoveTimer(timer.id);
+            }
+            called = true;
+        }
+        return called;
     }
 
     duk_ret_t JSEngine::Print(duk_context* ctx)
