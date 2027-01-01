@@ -1615,6 +1615,11 @@ namespace grvl {
             return;
         }
 
+        // Only the last position, as a mouse can report many between two frames
+        if(pointer_moved.exchange(false)) {
+            Manager::GetInstance().ProcessPointerMotion(cursor_state.x.load(), cursor_state.y.load());
+        }
+
         while(true) {
             auto event = events.pop();
 
@@ -1791,6 +1796,7 @@ namespace grvl {
                 y += dy;
 
                 UpdateCursorPos();
+                pointer_moved = true;
                 break;
             }
 
@@ -1810,6 +1816,7 @@ namespace grvl {
                 y = new_y;
 
                 UpdateCursorPos();
+                pointer_moved = true;
                 break;
             }
 
@@ -1824,6 +1831,42 @@ namespace grvl {
 
                 if(button == BTN_LEFT) {
                     left_mouse_pressed = pressed;
+                } else if(button == BTN_RIGHT || button == BTN_MIDDLE) {
+                    const PointerButton pointer_button = button == BTN_RIGHT ? PointerButton::Right : PointerButton::Middle;
+                    events.push([pointer_button, pressed, x = this->x, y = this->y]() {
+                        Manager::GetInstance().ProcessPointerButton(pointer_button, pressed, x, y);
+                    });
+                }
+                break;
+            }
+
+            // libinput 1.19 and newer also send more detailed LIBINPUT_EVENT_POINTER_SCROLL_* events, but this one is
+            // sent by all versions
+            case LIBINPUT_EVENT_POINTER_AXIS: {
+                libinput_event_pointer* pointer = libinput_event_get_pointer_event(event);
+                const bool is_wheel = libinput_event_pointer_get_axis_source(pointer) == LIBINPUT_POINTER_AXIS_SOURCE_WHEEL;
+
+                const auto get_notches = [&](libinput_pointer_axis axis) -> float {
+                    if(!libinput_event_pointer_has_axis(pointer, axis)) {
+                        return 0.0f;
+                    }
+                    if(is_wheel) {
+                        return libinput_event_pointer_get_axis_value_discrete(pointer, axis);
+                    }
+                    // Touchpads and trackpoints scroll by a distance, in the scale of pointer motion. 15 of these
+                    // are about as much as a notch, which is usually reported as 15 degrees.
+                    static constexpr double distance_per_notch = 15.0;
+                    return libinput_event_pointer_get_axis_value(pointer, axis) / distance_per_notch;
+                };
+                const float wheel_x = get_notches(LIBINPUT_POINTER_AXIS_SCROLL_HORIZONTAL);
+                const float wheel_y = get_notches(LIBINPUT_POINTER_AXIS_SCROLL_VERTICAL);
+
+                // a touchpad reports the end of scrolling as zeros
+                if(wheel_x != 0.0f || wheel_y != 0.0f) {
+                    last_pointer_activity_ms = CurrentTimestamp();
+                    events.push([wheel_x, wheel_y, x = this->x, y = this->y]() {
+                        Manager::GetInstance().ProcessPointerWheel(wheel_x, wheel_y, x, y);
+                    });
                 }
                 break;
             }

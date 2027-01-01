@@ -179,6 +179,8 @@ namespace grvl {
         int abs_y = -1;
         bool touch_down = false;
         std::atomic<bool> left_mouse_pressed = false;
+        // set by the input thread on motion, taken by Poll()
+        std::atomic<bool> pointer_moved = false;
         bool draw_mouse_icon = true;
 
         // idle frame skipping, see SetIdleThrottle()
