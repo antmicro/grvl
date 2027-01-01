@@ -1,5 +1,6 @@
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "helpers.h"
 
@@ -13,6 +14,8 @@
 
 #include <array>
 #include <memory>
+#include <string>
+#include <vector>
 
 using namespace grvl;
 
@@ -387,4 +390,46 @@ TEST_CASE("SwitchButton exposes its ON colors to JavaScript", "[component][switc
     REQUIRE(toggle->GetSwitchOnIcoColor() == 0xFF0000FF);
 
     grvl::grvl::Destroy();
+}
+
+TEST_CASE("Button icon character can be any Unicode code point", "[component]")
+{
+    // Records the glyphs it is asked for
+    struct RecordingFont : public Font {
+        Glyph GetGlyph(uint32_t unicode) override
+        {
+            requested.push_back(unicode);
+            return Glyph {};
+        }
+        int8_t GetKerning(uint32_t, uint32_t) const override { return 0; }
+
+        std::vector<uint32_t> requested;
+    };
+
+    gui_callbacks_t callbacks {};
+    grvl::grvl::Init(&callbacks);
+    grvl::test::InitializeManager(50, 50);
+    Manager& manager = Manager::GetInstance();
+
+    RecordingFont font;
+    manager.AddFontToFontContainer("icons", &font);
+
+    // The private use area, where icon fonts have their glyphs, and a code point above 16 bits
+    const uint32_t code = GENERATE(0x41u, 0xE63Eu, 0x1F600u);
+    REQUIRE(manager.BuildFromXMLString(R"XML(
+        <doc>
+            <customView id="home">
+                <button id="button" x="0" y="0" width="30" height="30" icoFont="icons" icoChar=")XML"
+                                       + std::to_string(code) + R"XML("/>
+            </customView>
+        </doc>
+    )XML") != -1);
+    manager.InitializationFinished();
+    manager.SetActiveScreen("home", 0);
+    manager.MainLoopIteration();
+
+    REQUIRE(!font.requested.empty());
+    for(uint32_t requested : font.requested) {
+        REQUIRE(requested == code);
+    }
 }

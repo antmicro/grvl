@@ -68,7 +68,7 @@ namespace grvl {
         return HorizontalPadding;
     }
 
-    void Button::SetIcoChar(int16_t textIco)
+    void Button::SetIcoChar(int32_t textIco)
     {
         IcoChar = textIco;
         InvalidateState();
