@@ -433,3 +433,23 @@ TEST_CASE("Button icon character can be any Unicode code point", "[component]")
         REQUIRE(requested == code);
     }
 }
+
+TEST_CASE("A copied component keeps its active border color", "[component]")
+{
+    gui_callbacks_t callbacks {};
+    grvl::grvl::Init(&callbacks);
+    grvl::test::InitializeManager(50, 50);
+
+    Button button { 0, 0, 30, 30 };
+    button.SetBorderColor(0xFF112233);
+    button.SetActiveBorderColor(0xFF445566);
+
+    std::unique_ptr<Component> clone { button.Clone() };
+    REQUIRE(clone->GetBorderColor() == 0xFF112233);
+    REQUIRE(clone->GetActiveBorderColor() == 0xFF445566);
+
+    Button assigned { 0, 0, 30, 30 };
+    assigned = button;
+    REQUIRE(assigned.GetBorderColor() == 0xFF112233);
+    REQUIRE(assigned.GetActiveBorderColor() == 0xFF445566);
+}

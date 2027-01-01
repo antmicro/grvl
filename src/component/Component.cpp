@@ -102,6 +102,7 @@ namespace grvl {
         , Visible { other.Visible }
         , opacity { other.opacity }
         , BorderColor { other.BorderColor }
+        , ActiveBorderColor { other.ActiveBorderColor }
         , BorderType { other.BorderType }
         , BorderArcRadius { other.BorderArcRadius }
     {
@@ -138,6 +139,7 @@ namespace grvl {
         Visible = other.Visible;
         opacity = other.opacity;
         BorderColor = other.BorderColor;
+        ActiveBorderColor = other.ActiveBorderColor;
         BorderType = other.BorderType;
         BorderArcRadius = other.BorderArcRadius;
         TouchActivatedTimestamp = other.TouchActivatedTimestamp;
