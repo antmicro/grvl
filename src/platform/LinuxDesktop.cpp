@@ -23,6 +23,8 @@
 
 #include <SDL2/SDL.h>
 
+#include <algorithm>
+
 namespace grvl {
 
     static SDL_Keycode TranslateKeypad(SDL_Keycode key, SDL_Keymod mods)
@@ -176,7 +178,12 @@ namespace grvl {
 
                 case SDL_MOUSEBUTTONDOWN:
                 case SDL_MOUSEBUTTONUP:
-                    if(event.button.button == SDL_BUTTON_RIGHT || event.button.button == SDL_BUTTON_MIDDLE) {
+                    if(event.button.button == SDL_BUTTON_LEFT) {
+                        // The state read below misses a button pressed and released since the last call
+                        Manager::GetInstance().ProcessTouchPoint(event.type == SDL_MOUSEBUTTONDOWN,
+                                                                 std::clamp(event.button.x, 0, width),
+                                                                 std::clamp(event.button.y, 0, height));
+                    } else if(event.button.button == SDL_BUTTON_RIGHT || event.button.button == SDL_BUTTON_MIDDLE) {
                         Manager::GetInstance().ProcessPointerButton(
                             event.button.button == SDL_BUTTON_RIGHT ? PointerButton::Right : PointerButton::Middle,
                             event.type == SDL_MOUSEBUTTONDOWN, event.button.x, event.button.y);
