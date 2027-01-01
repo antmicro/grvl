@@ -1831,6 +1831,10 @@ namespace grvl {
 
                 if(button == BTN_LEFT) {
                     left_mouse_pressed = pressed;
+                    // The state Poll() reads misses a button pressed and released since its last call
+                    events.push([pressed, x = this->x, y = this->y]() {
+                        Manager::GetInstance().ProcessTouchPoint(pressed, x, y);
+                    });
                 } else if(button == BTN_RIGHT || button == BTN_MIDDLE) {
                     const PointerButton pointer_button = button == BTN_RIGHT ? PointerButton::Right : PointerButton::Middle;
                     events.push([pointer_button, pressed, x = this->x, y = this->y]() {
