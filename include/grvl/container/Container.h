@@ -78,7 +78,7 @@ namespace grvl {
         std::vector<Component*> Elements;
         Image* BackgroundImage { nullptr };
         Component* lastActiveChild { nullptr };
-        bool childDropped;
+        bool childDropped { false };
 
         bool isSelection { false };
 
