@@ -231,6 +231,14 @@ namespace grvl {
         void SetPointerEvent(PointerEventType type, const Event& event);
         bool HasPointerEvent(PointerEventType type) const;
 
+        /// Sets whether the component gets touches and pointer events.
+        ///
+        /// @remark
+        /// If not, what is below it gets them, as if the component and everything in it was not there. Use it for a
+        /// label or an image on top of a button.
+        void SetInteractive(bool value) { interactive = value; }
+        bool IsInteractive() const { return interactive; }
+
         /// Finds what is under the pointer, by the same rules as for a touch: a container without a child at the
         /// point lets the pointer through to what is below it, unless it has a pointer event itself.
         ///
@@ -344,6 +352,9 @@ namespace grvl {
         GENERATE_DUK_BOOLEAN_GETTER(Component, Visible, IsVisible)
         GENERATE_DUK_BOOLEAN_SETTER(Component, Visible, SetVisible)
 
+        GENERATE_DUK_BOOLEAN_GETTER(Component, Interactive, IsInteractive)
+        GENERATE_DUK_BOOLEAN_SETTER(Component, Interactive, SetInteractive)
+
         GENERATE_DUK_FLOAT_GETTER(Component, Opacity, GetOpacity)
         GENERATE_DUK_FLOAT_SETTER(Component, Opacity, SetOpacity)
 
@@ -393,6 +404,7 @@ namespace grvl {
         Event onLongPressRepeat {};
 
         bool Visible { true };
+        bool interactive { true };
 
         Transition opacity { 1.0f };
 

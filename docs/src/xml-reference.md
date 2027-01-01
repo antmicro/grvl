@@ -117,6 +117,7 @@ Each component has the following attributes:
 * width
 * height
 * visible (true/false)
+* interactive (true/false) - whether the component and its children get touches and [pointer events](#pointer-events). If false, what is below gets them. Defaults to true.
 * foregroundColor
 * activeForegroundColor
 * backgroundColor
@@ -132,6 +133,19 @@ Each component has the following attributes:
 * onPointerEnter, onPointerLeave, onPointerMove, onRightClick, onMiddleClick, onWheel (callbacks, see [Pointer events](#pointer-events))
 
 Containers can also be specified as `selection`, which makes it a single-choice container, meaning that only one child component can be active and will remain active until another component from that container is activated.
+
+### Content of a button
+
+A `Button` has one text and one image. For more, put other components on top of it.
+They would take the touches meant for the button, so make them not interactive:
+
+```xml
+<Division id="file" width="240" height="40">
+    <Button id="open" width="240" height="40" onClick="OpenFile" />
+    <Label id="name" x="40" width="120" height="40" text="notes.txt" alignment="Left" interactive="false" />
+    <Label id="size" x="160" width="70" height="40" text="4 KB" alignment="Right" interactive="false" />
+</Division>
+```
 
 ### Pointer events
 

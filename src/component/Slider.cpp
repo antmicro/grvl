@@ -418,7 +418,7 @@ namespace grvl {
     bool Slider::IsTouchPointInObject(int32_t x, int32_t y, int32_t modificator)
     {
 
-        if(!Visible) {
+        if(!Visible || !interactive) {
             return false;
         }
 

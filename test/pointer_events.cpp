@@ -371,3 +371,35 @@ TEST_CASE_METHOD(PointerFixture, "A copied component has its own pointer events"
     Click(PointerButton::Right, 10, 10);
     REQUIRE(Log() == "");
 }
+
+TEST_CASE_METHOD(PointerFixture, "Components that are not interactive let touches and the pointer through", "[pointer]")
+{
+    Show(R"XML(<customView id="home">
+        <button id="button" x="0" y="0" width="100" height="100" onClick="Note('click')" onRightClick="Note('right')"/>
+        <label id="label" x="0" y="0" width="50" height="50" interactive="false" onRightClick="Note('right')"/>
+        <slider id="slider" x="50" y="0" width="50" height="20" interactive="false"/>
+        <division id="box" x="0" y="50" width="50" height="50" interactive="false" onRightClick="Note('right')">
+            <button id="inside" x="0" y="0" width="50" height="50" onClick="Note('click')"/>
+        </division>
+        <ScrollPanel id="panel" x="50" y="50" width="50" height="50" interactive="false"/>
+    </customView>)XML");
+
+    const auto touch = [this](int32_t x, int32_t y) {
+        manager.ProcessTouchPoint(true, x, y);
+        manager.ProcessTouchPoint(false, x, y);
+        Click(PointerButton::Right, x, y);
+        return Log();
+    };
+
+    for(const auto& [x, y] : { std::pair { 10, 10 }, { 75, 10 }, { 10, 75 }, { 75, 75 } }) {
+        INFO(x << "," << y);
+        REQUIRE(touch(x, y) == "button:right button:click ");
+    }
+
+    Evaluate("GetElementById('box').interactive = true");
+    REQUIRE(touch(10, 75) == "box:right inside:click ");
+    REQUIRE(Evaluate("GetElementById('label').interactive") == "false");
+
+    std::unique_ptr<Component> clone { manager.FindElementInTheActiveScreenById("label")->Clone() };
+    REQUIRE(!clone->IsInteractive());
+}

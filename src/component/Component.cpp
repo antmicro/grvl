@@ -100,6 +100,7 @@ namespace grvl {
         , onLongPress { other.onLongPress }
         , onLongPressRepeat { other.onLongPressRepeat }
         , Visible { other.Visible }
+        , interactive { other.interactive }
         , opacity { other.opacity }
         , BorderColor { other.BorderColor }
         , ActiveBorderColor { other.ActiveBorderColor }
@@ -138,6 +139,7 @@ namespace grvl {
         childDroppedTouch = other.childDroppedTouch;
         previousResponse = other.previousResponse;
         Visible = other.Visible;
+        interactive = other.interactive;
         opacity = other.opacity;
         BorderColor = other.BorderColor;
         ActiveBorderColor = other.ActiveBorderColor;
@@ -382,7 +384,7 @@ namespace grvl {
 
     bool Component::IsTouchPointInObject(int32_t x, int32_t y, int32_t modificator)
     {
-        if(!Visible) {
+        if(!Visible || !interactive) {
             return false;
         }
 
@@ -587,7 +589,7 @@ namespace grvl {
 
     bool Component::IsUnderPointer(int32_t x, int32_t y) const
     {
-        return Visible && x >= X && y >= Y && x < X + Width && y < Y + Height;
+        return Visible && interactive && x >= X && y >= Y && x < X + Width && y < Y + Height;
     }
 
     bool Component::FindPointerPath(int32_t x, int32_t y, std::vector<Component*>& path)
@@ -643,6 +645,7 @@ namespace grvl {
         }
 
         this->SetVisible(xml.Attribute("visible").ElseStyle().Parse<bool>().GetOr(true));
+        this->SetInteractive(xml.Attribute("interactive").ElseStyle().Parse<bool>().GetOr(true));
         this->SetOpacity(xml.Attribute("opacity").ElseStyle().Parse<float>().GetOr(1.0f));
 
         SetBackgroundColor(xml.Attribute("backgroundColor").ElseStyle().ParseColor().GetOr(COLOR_ARGB8888_TRANSPARENT));
@@ -715,6 +718,7 @@ namespace grvl {
         jsObjectBuilder.AddProperty("borderColor", Component::JSGetBorderColorWrapper, Component::JSSetBorderColorWrapper);
         jsObjectBuilder.AddProperty("activeBorderColor", Component::JSGetActiveBorderColorWrapper, Component::JSSetActiveBorderColorWrapper);
         jsObjectBuilder.AddProperty("visibility", Component::JSGetVisibleWrapper, Component::JSSetVisibleWrapper);
+        jsObjectBuilder.AddProperty("interactive", Component::JSGetInteractiveWrapper, Component::JSSetInteractiveWrapper);
         jsObjectBuilder.AddProperty("opacity", Component::JSGetOpacityWrapper, Component::JSSetOpacityWrapper);
         jsObjectBuilder.AttachMemberFunction("FadeIn", Component::JSFadeInWrapper, 3);
         jsObjectBuilder.AttachMemberFunction("FadeOut", Component::JSFadeOutWrapper, 3);

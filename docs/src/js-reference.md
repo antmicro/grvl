@@ -124,7 +124,8 @@ will print `caller`'s ID. There are other common properties such as:
 
 - `x`, `y`, `width` and `height` for position and size dimensions respectively
 - `foregroundColor` and `backgroundColor` for component's foreground and background color
-- `visibility` which determines if a component is visible.
+- `visibility` which determines if a component is visible
+- `interactive` which determines if a component gets touches and pointer events, or lets them through to what is below it.
 
 #### Metadata
 
