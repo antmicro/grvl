@@ -134,7 +134,7 @@ namespace grvl {
             return true;
         }
 
-        std::string finalPath = sourceCodeWorkingDirectory.append("/").append(filePath);
+        const std::string finalPath = sourceCodeWorkingDirectory + "/" + filePath;
         std::vector<char> source = LoadCodeFromFile(finalPath.c_str());
 
         return LoadJavaScriptCode(source.data(), source.size());
