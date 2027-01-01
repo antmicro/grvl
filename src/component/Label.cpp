@@ -254,4 +254,14 @@ namespace grvl {
 
         return lines;
     }
+
+    void Label::CollectColorProperties(std::vector<ColorProperty>& properties) const
+    {
+        Component::CollectColorProperties(properties);
+        properties.insert(properties.end(),
+                          {
+                              { "textColor", nullptr, CallSetter<Label, &Label::SetTextColor> },
+                          });
+    }
+
 } /* namespace grvl */

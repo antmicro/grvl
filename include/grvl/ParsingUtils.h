@@ -17,11 +17,17 @@
 #ifndef GRVL_PARSINGUTILS_H_
 #define GRVL_PARSINGUTILS_H_
 
+#include <optional>
+#include <stdint.h>
 #include <string>
+#include <string_view>
 
 #include <grvl/Event.h>
 
 namespace grvl {
+
+    /// Finds a color of the current palette, logs an error if there is none. See Manager::GetPaletteColor().
+    std::optional<uint32_t> FindPaletteColor(std::string_view name);
 
     class ParsingUtils {
     public:

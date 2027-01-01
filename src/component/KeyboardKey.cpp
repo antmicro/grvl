@@ -166,4 +166,14 @@ namespace grvl {
         }
     }
 
+    void KeyboardKey::CollectColorProperties(std::vector<ColorProperty>& properties) const
+    {
+        Button::CollectColorProperties(properties);
+        properties.insert(properties.end(),
+                          {
+                              { "secondaryTextColor", nullptr, CallSetter<KeyboardKey, &KeyboardKey::SetSecondaryTextColor> },
+                              { "activeSecondaryTextColor", "secondaryTextColor", CallSetter<KeyboardKey, &KeyboardKey::SetActiveSecondaryTextColor> },
+                          });
+    }
+
 } /* namespace grvl */

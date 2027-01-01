@@ -72,6 +72,9 @@ namespace grvl {
         static duk_ret_t ScheduleRedraw(duk_context* ctx);
         static duk_ret_t GetViewport(duk_context* ctx);
         static duk_ret_t GetPointer(duk_context* ctx);
+        static duk_ret_t SetPalette(duk_context* ctx);
+        static duk_ret_t GetPalette(duk_context* ctx);
+        static duk_ret_t GetColor(duk_context* ctx);
         static duk_ret_t SetTimeout(duk_context* ctx);
         static duk_ret_t SetInterval(duk_context* ctx);
         static duk_ret_t ClearTimer(duk_context* ctx);

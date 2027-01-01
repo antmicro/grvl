@@ -112,7 +112,7 @@ namespace grvl {
         GENERATE_DUK_STRING_SETTER(Label, Text, SetText)
 
         GENERATE_DUK_UNSIGNED_INT_GETTER(Label, TextColor, GetTextColor)
-        GENERATE_DUK_UNSIGNED_INT_SETTER(Label, TextColor, SetTextColor)
+        GENERATE_DUK_COLOR_SETTER(Label, TextColor, SetTextColor)
 
         GENERATE_DUK_BOOLEAN_GETTER(Label, Wrapping, IsWrapping)
         GENERATE_DUK_BOOLEAN_SETTER(Label, Wrapping, SetWrapping)
@@ -120,6 +120,9 @@ namespace grvl {
     private:
         DelOnCopy<RasterizerState> rastState;
         std::vector<std::string> SplitIntoLines(std::string_view text) const;
+
+    protected:
+        void CollectColorProperties(std::vector<ColorProperty>& properties) const override;
     };
 
 } /* namespace grvl */

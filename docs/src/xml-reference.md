@@ -208,7 +208,7 @@ It can also contain `<key>` that can have the following attributes:
 
 ### Colors
 
-Uses the `#aarrggbb` format color.
+Uses the `#aarrggbb` format color, or `@name` for a color of the current [palette](#palette).
 
 ### Alignment
 
@@ -662,6 +662,43 @@ Screens with no special attributes
 ```xml
 <guiConfig dotColor="#ffffffff"></guiConfig>
 ```
+
+### palette
+
+A set of named colors. With more than one palette the whole GUI can change its colors at once, e.g. between a light and a dark theme.
+
+#### Attributes
+
+* id
+
+It contains `<color>` elements with the attributes:
+
+* name
+* value (`#aarrggbb`)
+
+#### Example
+
+```xml
+<palette id="light">
+    <color name="surface" value="#FFFFFFFF"/>
+    <color name="text" value="#FF1F1F1F"/>
+    <color name="accent" value="#FF0B57D0"/>
+</palette>
+<palette id="dark">
+    <color name="surface" value="#FF1B1C1F"/>
+    <color name="text" value="#FFE8EAED"/>
+</palette>
+
+<customView id="home" backgroundColor="@surface">
+    <label id="title" x="0" y="0" width="200" height="40" text="Settings" textColor="@text"/>
+</customView>
+```
+
+The first palette is the one used at the start, `SetPalette("dark")` in JavaScript changes it.
+A color that a palette does not have is taken from the first one, here `accent`.
+
+Every color attribute of every component takes `@name`. An attribute that uses another one by default, e.g. `activeBackgroundColor` uses `backgroundColor`, also follows the palette with it.
+The colors of `guiConfig` are set only once, with the first palette.
 
 ### stylesheet (UNIMPLEMENTED)
 

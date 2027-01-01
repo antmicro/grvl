@@ -677,4 +677,15 @@ namespace grvl {
         return 0;
     }
 
+    void VerticalScrollView::CollectColorProperties(std::vector<ColorProperty>& properties) const
+    {
+        AbstractView::CollectColorProperties(properties);
+        properties.insert(properties.end(),
+                          {
+                              { "splitLineColor", nullptr, CallSetter<VerticalScrollView, &VerticalScrollView::SetSplitLineColor> },
+                              { "overscrollColor", nullptr, CallSetter<VerticalScrollView, &VerticalScrollView::SetOverscrollBarColor> },
+                              { "scrollIndicatorColor", nullptr, CallSetter<VerticalScrollView, &VerticalScrollView::SetScrollIndicatorColor> },
+                          });
+    }
+
 } /* namespace grvl */

@@ -1801,6 +1801,10 @@ namespace grvl {
                     return -1;
                 }
 
+                for(XmlElement child : root.ForEach("palette")) {
+                    ParsePalette(child);
+                }
+
                 if(auto child = root.FirstChild("guiConfig")) {
                     ParseGuiConfiguration(child.value());
                 }
@@ -1897,6 +1901,78 @@ namespace grvl {
             return Event(callbackPtr, argVec);
         }
         return Event();
+    }
+
+    std::optional<uint32_t> FindPaletteColor(std::string_view name)
+    {
+        const auto color = Manager::GetInstance().GetPaletteColor(name);
+        if(!color) {
+            Log(ERROR, "No color \"%s\" in the palette", std::string(name).c_str());
+        }
+        return color;
+    }
+
+    std::unordered_set<Component*>& Manager::BoundComponents()
+    {
+        // never freed, so that components destroyed at exit can still remove themselves
+        static auto* components = new std::unordered_set<Component*>();
+        return *components;
+    }
+
+    Manager& Manager::AddPaletteColor(const std::string& palette, const std::string& color, uint32_t value)
+    {
+        if(palettes.empty()) {
+            firstPalette = palette;
+            currentPalette = palette;
+        }
+        palettes[palette][color] = value;
+        return *this;
+    }
+
+    bool Manager::SetPalette(const std::string& palette)
+    {
+        if(palettes.count(palette) == 0) {
+            Log(ERROR, "No palette \"%s\"", palette.c_str());
+            return false;
+        }
+        currentPalette = palette;
+
+        for(Component* component : BoundComponents()) {
+            component->ApplyPalette();
+        }
+        ScheduleRedraw();
+        return true;
+    }
+
+    std::optional<uint32_t> Manager::GetPaletteColor(std::string_view color) const
+    {
+        for(const std::string& name : { currentPalette, firstPalette }) {
+            const auto palette = palettes.find(name);
+            if(palette == palettes.end()) {
+                continue;
+            }
+            const auto found = palette->second.find(color);
+            if(found != palette->second.end()) {
+                return found->second;
+            }
+        }
+        return std::nullopt;
+    }
+
+    void Manager::ParsePalette(XmlElement palette)
+    {
+        const std::string id = palette.Attribute("id").GetOr("");
+        for(XmlElement color : palette.ForEach("color")) {
+            const std::string name = color.Attribute("name").GetOr("");
+            const auto text = color.Attribute("value");
+            const auto value = color.Attribute("value").ParseColor();
+            // A reference would be resolved with another palette
+            if(name.empty() || !value || text.Get()[0] == '@') {
+                Log(ERROR, "Invalid color \"%s\" in palette \"%s\"", name.c_str(), id.c_str());
+                continue;
+            }
+            AddPaletteColor(id, name, value.Get());
+        }
     }
 
     Division* Manager::GetPrefabByID(const char* PrefabID)

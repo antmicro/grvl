@@ -405,4 +405,17 @@ namespace grvl {
         const int32_t deadband = 2;
         return currentX <= -deadband || currentX >= Width + deadband || currentY <= -deadband || currentY >= Height + deadband;
     }
+
+    void Button::CollectColorProperties(std::vector<ColorProperty>& properties) const
+    {
+        AbstractButton::CollectColorProperties(properties);
+        properties.insert(properties.end(),
+                          {
+                              { "textColor", nullptr, CallSetter<Button, &Button::SetTextColor> },
+                              { "activeTextColor", "textColor", CallSetter<Button, &Button::SetActiveTextColor> },
+                              { "icoColor", "textColor", CallSetter<Button, &Button::SetIcoColor> },
+                              { "activeIcoColor", "icoColor", CallSetter<Button, &Button::SetActiveIcoColor> },
+                          });
+    }
+
 } /* namespace grvl */

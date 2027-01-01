@@ -359,4 +359,13 @@ namespace grvl {
         return "";
     }
 
+    void TextInput::CollectColorProperties(std::vector<ColorProperty>& properties) const
+    {
+        Button::CollectColorProperties(properties);
+        properties.insert(properties.end(),
+                          {
+                              { "cursorColor", "textColor", CallSetter<TextInput, &TextInput::SetCursorColor> },
+                          });
+    }
+
 } /* namespace grvl */

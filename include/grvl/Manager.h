@@ -58,11 +58,13 @@
 #include <map>
 #include <math.h>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <time.h>
 #include <unistd.h>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace grvl {
@@ -349,6 +351,23 @@ namespace grvl {
 
         Division* GetPrefabByID(const char* id);
 
+        /// Adds a color to a palette, or replaces it.
+        ///
+        /// A palette is a set of named colors, e.g. one for a light and one for a dark theme. In XML and JavaScript
+        /// "@<name>" stands for a color of the current palette, see also Component::BindColor().
+        /// The first palette becomes the current one. The others use its colors for the ones they don't have.
+        Manager& AddPaletteColor(const std::string& palette, const std::string& color, uint32_t value);
+
+        /// Changes the current palette, and every color that is bound to one of its colors.
+        ///
+        /// @return Whether there is such a palette.
+        bool SetPalette(const std::string& palette);
+        const std::string& GetPalette() const { return currentPalette; }
+        bool HasPalettes() const { return !palettes.empty(); }
+
+        /// @return Color of the current palette, or nothing if neither it nor the first one have it.
+        std::optional<uint32_t> GetPaletteColor(std::string_view color) const;
+
         /// Register font in content manager.
         ///
         /// The font will be accessible for other
@@ -472,6 +491,18 @@ namespace grvl {
         std::vector<AbstractView*> Screens;
 
         std::vector<Division*> Prefabs;
+
+        std::map<std::string, std::map<std::string, uint32_t, std::less<>>> palettes;
+        std::string firstPalette;
+        std::string currentPalette;
+
+        // The components with a color of the palette, also the ones that are not in any container. Static, as
+        // components can outlive the Manager.
+        static std::unordered_set<Component*>& BoundComponents();
+        static void RememberBoundComponent(Component* component) { BoundComponents().insert(component); }
+        static void ForgetBoundComponent(Component* component) { BoundComponents().erase(component); }
+
+        void ParsePalette(XmlElement palette);
 
         Atomic<uint64_t> last_input_timestamp { 0 };
         Atomic<uint64_t> last_request_timestamp { 0 };

@@ -131,11 +131,11 @@ namespace grvl {
         GENERATE_DUK_BOOLEAN_SETTER(SwitchButton, SwitchState, SetSwitchState)
 
         GENERATE_DUK_UNSIGNED_INT_GETTER(SwitchButton, SwitchOnBackgroundColor, GetSwitchOnBackgroundColor)
-        GENERATE_DUK_UNSIGNED_INT_SETTER(SwitchButton, SwitchOnBackgroundColor, SetSwitchOnBackgroundColor)
+        GENERATE_DUK_COLOR_SETTER(SwitchButton, SwitchOnBackgroundColor, SetSwitchOnBackgroundColor)
         GENERATE_DUK_UNSIGNED_INT_GETTER(SwitchButton, SwitchOnTextColor, GetSwitchOnTextColor)
-        GENERATE_DUK_UNSIGNED_INT_SETTER(SwitchButton, SwitchOnTextColor, SetSwitchOnTextColor)
+        GENERATE_DUK_COLOR_SETTER(SwitchButton, SwitchOnTextColor, SetSwitchOnTextColor)
         GENERATE_DUK_UNSIGNED_INT_GETTER(SwitchButton, SwitchOnIcoColor, GetSwitchOnIcoColor)
-        GENERATE_DUK_UNSIGNED_INT_SETTER(SwitchButton, SwitchOnIcoColor, SetSwitchOnIcoColor)
+        GENERATE_DUK_COLOR_SETTER(SwitchButton, SwitchOnIcoColor, SetSwitchOnIcoColor)
 
     protected:
         RenderColors GetRenderColors() const override;
@@ -165,6 +165,8 @@ namespace grvl {
         std::optional<uint32_t> switchOnIcoColor;
 
         Touch::TouchResponse ProcessMove(int32_t StartX, int32_t StartY, int32_t DeltaX, int32_t DeltaY) override;
+
+        void CollectColorProperties(std::vector<ColorProperty>& properties) const override;
     };
 
 } /* namespace grvl */

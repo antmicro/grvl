@@ -179,6 +179,8 @@ namespace grvl {
         void DrawText(Painter& painter, int32_t RenderX, int32_t RenderY, int32_t RenderWidth, int32_t RenderHeight) override;
 
         const char* GetTextToDraw();
+
+        void CollectColorProperties(std::vector<ColorProperty>& properties) const override;
     };
 
 } /* namespace grvl */

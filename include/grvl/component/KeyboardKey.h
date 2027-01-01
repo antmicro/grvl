@@ -74,6 +74,8 @@ namespace grvl {
         unsigned int currentTextValueIndex { 0 };
 
         void DrawText(Painter& painter, int32_t RenderX, int32_t RenderY, int32_t RenderWidth, int32_t RenderHeight) override;
+
+        void CollectColorProperties(std::vector<ColorProperty>& properties) const override;
     };
 
 } /* namespace grvl */

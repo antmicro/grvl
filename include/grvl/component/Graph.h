@@ -113,6 +113,9 @@ namespace grvl {
         Point CalculateGraphPointFromData(int graphDataValueIndex, int32_t RenderWidth, int32_t RenderHeight);
         void DrawCubicSpline(Painter& painter, int32_t StartX, int32_t StartY, int32_t EndX, int32_t GraphHeight, float a, float b, float c, float d);
         void DrawGradientUnderTheCurveIfNeeded(Painter& painter, int32_t PixelX, int32_t PixelY, int32_t EndY, float normalizedCurveYPosition);
+
+    protected:
+        void CollectColorProperties(std::vector<ColorProperty>& properties) const override;
     };
 
 } /* namespace grvl */

@@ -175,16 +175,16 @@ namespace grvl {
         void PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder) override;
 
         GENERATE_DUK_UNSIGNED_INT_GETTER(Button, IcoColor, GetIcoColor)
-        GENERATE_DUK_UNSIGNED_INT_SETTER(Button, IcoColor, SetIcoColor)
+        GENERATE_DUK_COLOR_SETTER(Button, IcoColor, SetIcoColor)
 
         GENERATE_DUK_UNSIGNED_INT_GETTER(Button, ActiveIcoColor, GetActiveIcoColor)
-        GENERATE_DUK_UNSIGNED_INT_SETTER(Button, ActiveIcoColor, SetActiveIcoColor)
+        GENERATE_DUK_COLOR_SETTER(Button, ActiveIcoColor, SetActiveIcoColor)
 
         GENERATE_DUK_UNSIGNED_INT_GETTER(Button, TextColor, GetTextColor)
-        GENERATE_DUK_UNSIGNED_INT_SETTER(Button, TextColor, SetTextColor)
+        GENERATE_DUK_COLOR_SETTER(Button, TextColor, SetTextColor)
 
         GENERATE_DUK_UNSIGNED_INT_GETTER(Button, ActiveTextColor, GetActiveTextColor)
-        GENERATE_DUK_UNSIGNED_INT_SETTER(Button, ActiveTextColor, SetActiveTextColor)
+        GENERATE_DUK_COLOR_SETTER(Button, ActiveTextColor, SetActiveTextColor)
 
     protected:
         uint32_t TextColor { COLOR_ARGB8888_TRANSPARENT };
@@ -215,6 +215,8 @@ namespace grvl {
         void CalculateContentLayout();
 
         bool ShouldCancelTouchOnMove(int32_t StartX, int32_t StartY, int32_t DeltaX, int32_t DeltaY) const override;
+
+        void CollectColorProperties(std::vector<ColorProperty>& properties) const override;
     };
 
 } /* namespace grvl */

@@ -198,6 +198,8 @@ namespace grvl {
         float ValueToPosition(float value) const;
         float PositionToValue(float position) const;
         void InvalidateState() override;
+
+        void CollectColorProperties(std::vector<ColorProperty>& properties) const override;
     };
 
 } /* namespace grvl */

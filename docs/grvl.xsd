@@ -8,6 +8,7 @@
         <xs:complexType>
             <xs:choice minOccurs="0" maxOccurs="unbounded">
                 <xs:element name="defines" type="definesType" />
+                <xs:element name="palette" type="paletteType" />
                 <xs:element name="guiConfig" type="guiConfigType" />
                 <xs:element name="stylesheet" type="stylesheetType" />
                 <xs:element name="script" type="scriptType" />
@@ -303,6 +304,18 @@
         </xs:choice>
     </xs:complexType>
 
+    <xs:complexType name="paletteType">
+        <xs:sequence>
+            <xs:element name="color" minOccurs="0" maxOccurs="unbounded">
+                <xs:complexType>
+                    <xs:attribute name="name" type="xs:string" use="required"/>
+                    <xs:attribute name="value" type="colorType" use="required"/>
+                </xs:complexType>
+            </xs:element>
+        </xs:sequence>
+        <xs:attribute name="id" type="idType" use="required"/>
+    </xs:complexType>
+
     <xs:complexType name="scriptType" mixed="true">
         <xs:attribute name="src" type="xs:string" />
     </xs:complexType>
@@ -413,7 +426,7 @@
 
     <xs:simpleType name="colorType">
         <xs:restriction base="xs:token" >
-            <xs:pattern value="(#[\dA-Fa-f]{8})|[\d]+" />
+            <xs:pattern value="(#[\dA-Fa-f]{8})|[\d]+|@.+" />
         </xs:restriction>
     </xs:simpleType>
 

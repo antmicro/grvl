@@ -605,6 +605,20 @@ namespace grvl {
         renderingState = nullptr;
     }
 
+    void Slider::CollectColorProperties(std::vector<ColorProperty>& properties) const
+    {
+        Component::CollectColorProperties(properties);
+        properties.insert(properties.end(),
+                          {
+                              { "frameColor", nullptr, CallSetter<Slider, &Slider::SetFrameColor> },
+                              { "selectedFrameColor", "frameColor", CallSetter<Slider, &Slider::SetSelectedFrameColor> },
+                              { "barColor", nullptr, CallSetter<Slider, &Slider::SetBarColor> },
+                              { "activeBarColor", "barColor", CallSetter<Slider, &Slider::SetActiveBarColor> },
+                              { "scrollColor", nullptr, CallSetter<Slider, &Slider::SetScrollColor> },
+                              { "activeScrollColor", "scrollColor", CallSetter<Slider, &Slider::SetActiveScrollColor> },
+                          });
+    }
+
 } /* namespace grvl */
 
 // NOLINTEND(readability-magic-numbers, bugprone-branch-clone, bugprone-integer-division)

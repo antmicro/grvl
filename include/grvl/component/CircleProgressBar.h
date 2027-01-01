@@ -98,6 +98,9 @@ namespace grvl {
         uint32_t& StartColor;
         uint32_t EndColor;
         bool StaticGradient;
+
+    protected:
+        void CollectColorProperties(std::vector<ColorProperty>& properties) const override;
     };
 
 } /* namespace grvl */

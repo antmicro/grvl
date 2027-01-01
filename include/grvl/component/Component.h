@@ -73,6 +73,20 @@ namespace grvl {
 #define GENERATE_DUK_INT_SETTER(class, property_name, setter_func_name) GENERATE_DUK_SETTER(class, property_name, setter_func_name, duk_to_int)
 #define GENERATE_DUK_UNSIGNED_INT_GETTER(class, property_name, getter_func_name) GENERATE_DUK_GETTER(class, property_name, getter_func_name, duk_push_uint)
 #define GENERATE_DUK_UNSIGNED_INT_SETTER(class, property_name, setter_func_name) GENERATE_DUK_SETTER(class, property_name, setter_func_name, duk_to_uint)
+/// Setter of a color, that also takes the name of a palette color: "@<name>". The property has to be one of
+/// CollectColorProperties().
+#define GENERATE_DUK_COLOR_SETTER(class, property_name, setter_func_name)                      \
+    static duk_ret_t JSSet##property_name##Wrapper(duk_context* ctx)                           \
+    {                                                                                          \
+        duk_push_this(ctx);                                                                    \
+        duk_get_prop_string(ctx, -1, JSEngine::C_OBJECT_POINTER_KEY);                          \
+        class* component = static_cast<class*>(duk_to_pointer(ctx, -1));                       \
+        if(component && !component->BindColorFromJS(#property_name, duk_get_string(ctx, 0))) { \
+            component->setter_func_name(duk_to_uint(ctx, 0));                                  \
+        }                                                                                      \
+                                                                                               \
+        return 0;                                                                              \
+    }
 #define GENERATE_DUK_BOOLEAN_GETTER(class, property_name, getter_func_name) GENERATE_DUK_GETTER(class, property_name, getter_func_name, duk_push_boolean)
 #define GENERATE_DUK_BOOLEAN_SETTER(class, property_name, setter_func_name) GENERATE_DUK_SETTER(class, property_name, setter_func_name, duk_to_boolean)
 #define GENERATE_DUK_FLOAT_GETTER(class, property_name, getter_func_name) GENERATE_DUK_GETTER(class, property_name, getter_func_name, duk_push_number)
@@ -163,6 +177,20 @@ namespace grvl {
         virtual void SetSize(int32_t width, int32_t height);
         virtual void SetWidth(int32_t height);
         virtual void SetHeight(int32_t width);
+
+        /// Makes a color follow the palettes of the Manager: it is set now, and again each time the palette changes.
+        ///
+        /// @param property Name of the color, as in XML, e.g. "backgroundColor".
+        /// @param color Name of the color in the palette.
+        /// @return Whether the component has such a color.
+        bool BindColor(std::string_view property, std::string_view color);
+
+        /// Makes a color keep its value when the palette changes.
+        ///
+        /// @remark
+        /// Setters like SetBackgroundColor() don't do this themselves, the next change of the palette replaces what
+        /// they set.
+        void UnbindColor(std::string_view property);
 
         /// Sets component's background color.
         ///
@@ -332,22 +360,22 @@ namespace grvl {
         GENERATE_DUK_INT_SETTER(Component, Height, SetHeight)
 
         GENERATE_DUK_UNSIGNED_INT_GETTER(Component, ForegroundColor, GetForegroundColor)
-        GENERATE_DUK_UNSIGNED_INT_SETTER(Component, ForegroundColor, SetForegroundColor)
+        GENERATE_DUK_COLOR_SETTER(Component, ForegroundColor, SetForegroundColor)
 
         GENERATE_DUK_UNSIGNED_INT_GETTER(Component, ActiveForegroundColor, GetActiveForegroundColor)
-        GENERATE_DUK_UNSIGNED_INT_SETTER(Component, ActiveForegroundColor, SetActiveForegroundColor)
+        GENERATE_DUK_COLOR_SETTER(Component, ActiveForegroundColor, SetActiveForegroundColor)
 
         GENERATE_DUK_UNSIGNED_INT_GETTER(Component, BackgroundColor, GetBackgroundColor)
-        GENERATE_DUK_UNSIGNED_INT_SETTER(Component, BackgroundColor, SetBackgroundColor)
+        GENERATE_DUK_COLOR_SETTER(Component, BackgroundColor, SetBackgroundColor)
 
         GENERATE_DUK_UNSIGNED_INT_GETTER(Component, ActiveBackgroundColor, GetActiveBackgroundColor)
-        GENERATE_DUK_UNSIGNED_INT_SETTER(Component, ActiveBackgroundColor, SetActiveBackgroundColor)
+        GENERATE_DUK_COLOR_SETTER(Component, ActiveBackgroundColor, SetActiveBackgroundColor)
 
         GENERATE_DUK_UNSIGNED_INT_GETTER(Component, BorderColor, GetBorderColor)
-        GENERATE_DUK_UNSIGNED_INT_SETTER(Component, BorderColor, SetBorderColor)
+        GENERATE_DUK_COLOR_SETTER(Component, BorderColor, SetBorderColor)
 
         GENERATE_DUK_UNSIGNED_INT_GETTER(Component, ActiveBorderColor, GetActiveBorderColor)
-        GENERATE_DUK_UNSIGNED_INT_SETTER(Component, ActiveBorderColor, SetActiveBorderColor)
+        GENERATE_DUK_COLOR_SETTER(Component, ActiveBorderColor, SetActiveBorderColor)
 
         GENERATE_DUK_BOOLEAN_GETTER(Component, Visible, IsVisible)
         GENERATE_DUK_BOOLEAN_SETTER(Component, Visible, SetVisible)
@@ -361,6 +389,9 @@ namespace grvl {
         static duk_ret_t JSFadeInWrapper(duk_context* ctx);
         static duk_ret_t JSFadeOutWrapper(duk_context* ctx);
         static duk_ret_t JSFadeToWrapper(duk_context* ctx);
+
+        /// Binds a color if the value is "@<name>", otherwise unbinds it.
+        bool BindColorFromJS(const char* property, const char* value);
 
         static duk_ret_t JSCloneWrapper(duk_context* ctx);
         static duk_ret_t JSAddMetadataWrapper(duk_context* ctx);
@@ -422,6 +453,25 @@ namespace grvl {
         virtual bool ShouldCancelTouchOnMove(int32_t StartX, int32_t StartY, int32_t DeltaX, int32_t DeltaY) const;
         virtual Touch::TouchResponse ProcessMove(int32_t StartX, int32_t StartY, int32_t DeltaX, int32_t DeltaY);
         Touch::TouchResponse OnMoveCase(const Touch& tp, int32_t ParentX, int32_t ParentY);
+        /// A color that can be set in XML.
+        struct ColorProperty {
+            const char* name;
+            /// Color used in place of this one if the XML doesn't have it. Has to be before this one in the list.
+            const char* fallback;
+            void (*set)(Component& component, uint32_t color);
+        };
+
+        /// Adds the colors of the component to the list. A component with colors of its own has to override it, or
+        /// they won't follow the palette.
+        virtual void CollectColorProperties(std::vector<ColorProperty>& properties) const;
+
+        /// For ColorProperty::set, e.g. CallSetter<Label, &Label::SetTextColor>
+        template <typename T, void (T::*Setter)(uint32_t)>
+        static void CallSetter(Component& component, uint32_t color)
+        {
+            (static_cast<T&>(component).*Setter)(color);
+        }
+
         virtual void InvalidateState() { }
 
         bool IsUnderPointer(int32_t x, int32_t y) const;
@@ -437,11 +487,21 @@ namespace grvl {
 
         using PointerEvents = std::array<Event, static_cast<size_t>(PointerEventType::Count)>;
 
+        struct ColorBinding {
+            std::string property;
+            std::string color;
+        };
+
+        void BindColorsFromXML(XmlElement xml);
+        void CopyColorBindings(const Component& other);
+        void ApplyPalette();
+
         void CopyPointerEvents(const Component& other);
         void TriggerPointerEvent(PointerEventType type);
 
         // Most components have none, so they only pay for a pointer
         std::unique_ptr<PointerEvents> pointerEvents {};
+        std::unique_ptr<std::vector<ColorBinding>> colorBindings {};
         Container* parent { nullptr };
         // The Manager may keep a pointer to this component
         bool trackedByPointer { false };

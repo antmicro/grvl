@@ -66,6 +66,9 @@ These functions can be called from any place in JavaScript code:
 - `setInterval(function, milliseconds, ...arguments)` - calls a function again and again, with the given time between the calls
 - `clearTimeout(id)`, `clearInterval(id)` - stops a timer
 - `GetPointer()` - returns an object that describes the pointer, see [below](#pointer)
+- `SetPalette(paletteID)` - changes the current [palette](xml-reference.md#palette), and with it all the colors that use it
+- `GetPalette()` - returns the id of the current palette
+- `GetColor(name)` - returns a color of the current palette as a number
 - `GetPrefabById(prefabID)` - returns prefab with given ID if available
 
 #### Timers
@@ -126,6 +129,14 @@ will print `caller`'s ID. There are other common properties such as:
 - `foregroundColor` and `backgroundColor` for component's foreground and background color
 - `visibility` which determines if a component is visible
 - `interactive` which determines if a component gets touches and pointer events, or lets them through to what is below it.
+
+A color can be a number, or the name of a color of the [palette](xml-reference.md#palette) after an `@`.
+With a name the color follows the palette from then on, with a number it no longer does:
+
+```javascript
+button.textColor = "@accent"
+button.textColor = 0xFFFF0000
+```
 
 #### Metadata
 

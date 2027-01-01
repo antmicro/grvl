@@ -113,6 +113,7 @@ namespace grvl {
         onLongPress.SetSenderPointer(this);
         onLongPressRepeat.SetSenderPointer(this);
         CopyPointerEvents(other);
+        CopyColorBindings(other);
     }
 
     Component& Component::operator=(const Component& other)
@@ -156,12 +157,16 @@ namespace grvl {
         onLongPress.SetSenderPointer(this);
         onLongPressRepeat.SetSenderPointer(this);
         CopyPointerEvents(other);
+        CopyColorBindings(other);
 
         return *this;
     }
 
     Component::~Component()
     {
+        if(colorBindings) {
+            Manager::ForgetBoundComponent(this);
+        }
         if(trackedByPointer) {
             Manager::GetInstance().ForgetPointerTarget(this);
         }
@@ -587,6 +592,129 @@ namespace grvl {
         event.Trigger();
     }
 
+    void Component::CollectColorProperties(std::vector<ColorProperty>& properties) const
+    {
+        properties.insert(properties.end(),
+                          {
+                              { "backgroundColor", nullptr, CallSetter<Component, &Component::SetBackgroundColor> },
+                              { "activeBackgroundColor", "backgroundColor", CallSetter<Component, &Component::SetActiveBackgroundColor> },
+                              { "foregroundColor", nullptr, CallSetter<Component, &Component::SetForegroundColor> },
+                              { "activeForegroundColor", "foregroundColor", CallSetter<Component, &Component::SetActiveForegroundColor> },
+                              { "borderColor", "backgroundColor", CallSetter<Component, &Component::SetBorderColor> },
+                              { "activeBorderColor", "activeBackgroundColor", CallSetter<Component, &Component::SetActiveBorderColor> },
+                          });
+    }
+
+    bool Component::BindColor(std::string_view property, std::string_view color)
+    {
+        std::vector<ColorProperty> properties;
+        CollectColorProperties(properties);
+        const auto found = std::find_if(properties.begin(), properties.end(), [property](const ColorProperty& candidate) { return property == candidate.name; });
+        if(found == properties.end()) {
+            Log(ERROR, "Component \"%s\" has no color \"%s\"", GetID(), std::string(property).c_str());
+            return false;
+        }
+
+        UnbindColor(property);
+        if(!colorBindings) {
+            colorBindings = std::make_unique<std::vector<ColorBinding>>();
+            Manager::RememberBoundComponent(this);
+        }
+        colorBindings->push_back({ std::string(property), std::string(color) });
+
+        if(const auto value = FindPaletteColor(color)) {
+            found->set(*this, *value);
+        }
+        return true;
+    }
+
+    void Component::UnbindColor(std::string_view property)
+    {
+        if(!colorBindings) {
+            return;
+        }
+        colorBindings->erase(std::remove_if(colorBindings->begin(), colorBindings->end(),
+                                            [property](const ColorBinding& binding) { return binding.property == property; }),
+                             colorBindings->end());
+    }
+
+    bool Component::BindColorFromJS(const char* property, const char* value)
+    {
+        // "BackgroundColor" in the name of the setter, "backgroundColor" everywhere else
+        std::string name { property };
+        name[0] = static_cast<char>(std::tolower(static_cast<unsigned char>(name[0])));
+
+        if(value && value[0] == '@') {
+            return BindColor(name, value + 1);
+        }
+        UnbindColor(name);
+        return false;
+    }
+
+    void Component::BindColorsFromXML(XmlElement xml)
+    {
+        if(!Manager::GetInstance().HasPalettes()) {
+            return;
+        }
+
+        std::vector<ColorProperty> properties;
+        CollectColorProperties(properties);
+
+        // The name of the palette color of each property, empty for none. The values are set by the parsing.
+        std::vector<std::string> colors(properties.size());
+        for(size_t i = 0; i < properties.size(); ++i) {
+            if(auto attribute = xml.Attribute(properties[i].name).ElseStyle()) {
+                const std::string value = attribute.Get();
+                colors[i] = value[0] == '@' ? value.substr(1) : "";
+            } else if(properties[i].fallback) {
+                for(size_t j = 0; j < i; ++j) {
+                    if(std::string_view(properties[i].fallback) == properties[j].name) {
+                        colors[i] = colors[j];
+                    }
+                }
+            }
+            if(colors[i].empty()) {
+                continue;
+            }
+
+            if(!colorBindings) {
+                colorBindings = std::make_unique<std::vector<ColorBinding>>();
+                Manager::RememberBoundComponent(this);
+            }
+            colorBindings->push_back({ properties[i].name, colors[i] });
+        }
+    }
+
+    void Component::CopyColorBindings(const Component& other)
+    {
+        if(colorBindings) {
+            Manager::ForgetBoundComponent(this);
+            colorBindings = nullptr;
+        }
+        if(other.colorBindings) {
+            colorBindings = std::make_unique<std::vector<ColorBinding>>(*other.colorBindings);
+            Manager::RememberBoundComponent(this);
+        }
+    }
+
+    void Component::ApplyPalette()
+    {
+        std::vector<ColorProperty> properties;
+        CollectColorProperties(properties);
+
+        for(const ColorBinding& binding : *colorBindings) {
+            const auto value = FindPaletteColor(binding.color);
+            if(!value) {
+                continue;
+            }
+            for(const ColorProperty& property : properties) {
+                if(binding.property == property.name) {
+                    property.set(*this, *value);
+                }
+            }
+        }
+    }
+
     bool Component::IsUnderPointer(int32_t x, int32_t y) const
     {
         return Visible && interactive && x >= X && y >= Y && x < X + Width && y < Y + Height;
@@ -655,6 +783,7 @@ namespace grvl {
 
         SetBorderColor(xml.Attribute("borderColor").ElseStyle().ParseColor().GetOr(GetBackgroundColor()));
         SetActiveBorderColor(xml.Attribute("activeBorderColor").ElseStyle().ParseColor().GetOr(GetActiveBackgroundColor()));
+        BindColorsFromXML(xml);
         SetBorderType(xml.Attribute("borderType").ElseStyle().ParseEnum(BORDER_TYPE_BITS_ENUM).GetOr(BorderTypeBits::NONE));
         SetBorderArcRadius(xml.Attribute("borderArcRadius").ElseStyle().Parse<uint32_t>().GetOr(0));
 

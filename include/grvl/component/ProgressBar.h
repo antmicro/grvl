@@ -83,6 +83,8 @@ namespace grvl {
         void InvalidateState() override;
 
         DelOnCopy<RasterizerState> rastState;
+
+        void CollectColorProperties(std::vector<ColorProperty>& properties) const override;
     };
 
 } /* namespace grvl */

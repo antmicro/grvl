@@ -366,4 +366,15 @@ namespace grvl {
         return 0;
     }
 
+    void Graph::CollectColorProperties(std::vector<ColorProperty>& properties) const
+    {
+        Component::CollectColorProperties(properties);
+        properties.insert(properties.end(),
+                          {
+                              { "textColor", nullptr, CallSetter<Graph, &Graph::SetTextColor> },
+                              { "gradientStartColor", nullptr, CallSetter<Graph, &Graph::SetStartingGradientColor> },
+                              { "gradientEndColor", nullptr, CallSetter<Graph, &Graph::SetEndingGradientColor> },
+                          });
+    }
+
 } /* namespace grvl */

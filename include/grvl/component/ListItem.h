@@ -135,6 +135,8 @@ namespace grvl {
 
         // This image is used to make rounding corners. It should be an antialiased circle.
         Image roundingImage {}; // TODO: Remove and render antialiased circles in the Redraw function.
+
+        void CollectColorProperties(std::vector<ColorProperty>& properties) const override;
     };
 
 } /* namespace grvl */

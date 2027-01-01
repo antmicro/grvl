@@ -175,4 +175,20 @@ namespace grvl {
         StaticGradient = false;
     }
 
+    void CircleProgressBar::CollectColorProperties(std::vector<ColorProperty>& properties) const
+    {
+        Component::CollectColorProperties(properties);
+        properties.insert(properties.end(),
+                          {
+                              { "startColor", nullptr, [](Component& component, uint32_t color) {
+                                   auto& bar = static_cast<CircleProgressBar&>(component);
+                                   bar.SetColors(color, bar.GetEndColor());
+                               } },
+                              { "endColor", nullptr, [](Component& component, uint32_t color) {
+                                   auto& bar = static_cast<CircleProgressBar&>(component);
+                                   bar.SetColors(bar.GetStartColor(), color);
+                               } },
+                          });
+    }
+
 } /* namespace grvl */

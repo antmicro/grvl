@@ -87,6 +87,9 @@ namespace grvl {
         AddGlobalFunction("GetPrefabById", JSEngine::GetPrefabById, 1);
         AddGlobalFunction("GetViewport", JSEngine::GetViewport, 0);
         AddGlobalFunction("GetPointer", JSEngine::GetPointer, 0);
+        AddGlobalFunction("SetPalette", JSEngine::SetPalette, 1);
+        AddGlobalFunction("GetPalette", JSEngine::GetPalette, 0);
+        AddGlobalFunction("GetColor", JSEngine::GetColor, 1);
         AddGlobalFunction("setTimeout", JSEngine::SetTimeout, DUK_VARARGS);
         AddGlobalFunction("setInterval", JSEngine::SetInterval, DUK_VARARGS);
         AddGlobalFunction("clearTimeout", JSEngine::ClearTimer, 1);
@@ -314,6 +317,27 @@ namespace grvl {
             lowestMaybeEmptyRememberedObjectIdx = idx;
         }
         duk_pop(ctx);
+    }
+
+    duk_ret_t JSEngine::SetPalette(duk_context* ctx)
+    {
+        duk_push_boolean(ctx, Manager::GetInstance().SetPalette(duk_to_string(ctx, 0)));
+        return RETURN_VALUE_PRESENT;
+    }
+
+    duk_ret_t JSEngine::GetPalette(duk_context* ctx)
+    {
+        duk_push_string(ctx, Manager::GetInstance().GetPalette().c_str());
+        return RETURN_VALUE_PRESENT;
+    }
+
+    duk_ret_t JSEngine::GetColor(duk_context* ctx)
+    {
+        if(const auto color = FindPaletteColor(duk_to_string(ctx, 0))) {
+            duk_push_uint(ctx, *color);
+            return RETURN_VALUE_PRESENT;
+        }
+        return NO_RETURN_VALUE;
     }
 
     duk_ret_t JSEngine::StartTimer(duk_context* ctx, bool repeat)

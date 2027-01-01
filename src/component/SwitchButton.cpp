@@ -384,4 +384,15 @@ namespace grvl {
         jsObjectBuilder.AddProperty("switchState", SwitchButton::JSGetSwitchStateWrapper, SwitchButton::JSSetSwitchStateWrapper);
     }
 
+    void SwitchButton::CollectColorProperties(std::vector<ColorProperty>& properties) const
+    {
+        Button::CollectColorProperties(properties);
+        properties.insert(properties.end(),
+                          {
+                              { "switchOnBackgroundColor", nullptr, CallSetter<SwitchButton, &SwitchButton::SetSwitchOnBackgroundColor> },
+                              { "switchOnTextColor", nullptr, CallSetter<SwitchButton, &SwitchButton::SetSwitchOnTextColor> },
+                              { "switchOnIcoColor", nullptr, CallSetter<SwitchButton, &SwitchButton::SetSwitchOnIcoColor> },
+                          });
+    }
+
 } /* namespace grvl */

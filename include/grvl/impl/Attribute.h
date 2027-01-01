@@ -190,6 +190,10 @@ namespace grvl {
                 return std::nullopt;
             }
 
+            if(str[0] == '@') {
+                return FindPaletteColor(str.substr(1));
+            }
+
             int base = 10;
 
             if(str[0] == '#') {
@@ -287,7 +291,7 @@ namespace grvl {
 
         /// Converts XmlStringAttribute to a ARGB888 color code attribute,
         /// or an empty attribute if the string can not be parsed as a color.
-        /// The expected format is "#<hexadecimal>" or "<decimal>".
+        /// The expected format is "#<hexadecimal>", "<decimal>", or "@<name>" for a color of the current palette.
         XmlAttribute<uint32_t> ParseColor()
         {
             return this->Map(ColorParser);

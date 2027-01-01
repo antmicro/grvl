@@ -113,4 +113,13 @@ namespace grvl {
         rastState = nullptr;
     }
 
+    void ProgressBar::CollectColorProperties(std::vector<ColorProperty>& properties) const
+    {
+        Component::CollectColorProperties(properties);
+        properties.insert(properties.end(),
+                          {
+                              { "progressBarColor", nullptr, CallSetter<Component, &Component::SetForegroundColor> },
+                          });
+    }
+
 } /* namespace grvl */

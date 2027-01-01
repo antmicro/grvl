@@ -135,6 +135,8 @@ namespace grvl {
         void DrawOverscrollBar(Compositor& compositor, int32_t x, int32_t y, int32_t height);
         void DrawScrollIndicator(Compositor& compositor, int32_t x, int32_t y, uint32_t color);
         void DrawBackground(Compositor& compositor, int32_t x, int32_t y, int32_t height);
+
+        void CollectColorProperties(std::vector<ColorProperty>& properties) const override;
     };
 
 } /* namespace grvl */

@@ -319,4 +319,16 @@ namespace grvl {
         return &roundingImage;
     }
 
+    void ListItem::CollectColorProperties(std::vector<ColorProperty>& properties) const
+    {
+        Component::CollectColorProperties(properties);
+        properties.insert(properties.end(),
+                          {
+                              { "textColor", nullptr, CallSetter<Component, &Component::SetForegroundColor> },
+                              { "activeTextColor", "textColor", CallSetter<Component, &Component::SetActiveForegroundColor> },
+                              { "descriptionColor", nullptr, CallSetter<ListItem, &ListItem::SetDescriptionColor> },
+                              { "activeDescriptionColor", "descriptionColor", CallSetter<ListItem, &ListItem::SetActiveDescriptionColor> },
+                          });
+    }
+
 } /* namespace grvl */
