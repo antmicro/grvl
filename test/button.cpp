@@ -453,3 +453,46 @@ TEST_CASE("A copied component keeps its active border color", "[component]")
     REQUIRE(assigned.GetBorderColor() == 0xFF112233);
     REQUIRE(assigned.GetActiveBorderColor() == 0xFF445566);
 }
+
+TEST_CASE("A copied TextInput keeps its callbacks", "[component]")
+{
+    gui_callbacks_t callbacks {};
+    grvl::grvl::Init(&callbacks);
+    grvl::test::InitializeManager(50, 50);
+    Manager& manager = Manager::GetInstance();
+
+    REQUIRE(manager.BuildFromXMLString(R"XML(
+        <doc>
+            <script>
+                var log = "";
+                function Note(component, text) { log += component.name + ":" + text + ":" + component.text + " "; }
+            </script>
+            <customView id="home">
+                <textInput id="original" x="0" y="0" width="30" height="30" onTextInput="Note('input')" onSubmit="Note('submit')"/>
+            </customView>
+        </doc>
+    )XML") != -1);
+    manager.InitializationFinished();
+    manager.SetActiveScreen("home", 0);
+
+    auto* original = dynamic_cast<TextInput*>(manager.FindElementInTheActiveScreenById("original"));
+    REQUIRE(original != nullptr);
+
+    std::unique_ptr<TextInput> copy { dynamic_cast<TextInput*>(original->Clone()) };
+    TextInput assigned {};
+    assigned = *original;
+    copy->SetID("copy");
+    assigned.SetID("assigned");
+
+    for(TextInput* input : { original, copy.get(), &assigned }) {
+        input->Append("x");
+        input->Submit();
+    }
+    manager.MainLoopIteration();
+
+    // Each callback gets the input it was triggered by
+    std::string log;
+    std::string error;
+    REQUIRE(JSEngine::EvaluateExpression("log", log, error));
+    REQUIRE(log == "original:input:x original:submit:x copy:input:x copy:submit:x assigned:input:x assigned:submit:x ");
+}

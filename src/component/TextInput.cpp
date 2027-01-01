@@ -23,6 +23,8 @@
 namespace grvl {
     TextInput::TextInput(const TextInput& other)
         : Button(other)
+        , onTextInput(other.onTextInput)
+        , onSubmit(other.onSubmit)
         , basicText(other.basicText)
         , type(other.type)
         , autoFocus(other.autoFocus)
@@ -48,6 +50,8 @@ namespace grvl {
         cursorEnabled = other.cursorEnabled;
         cursorColor = other.cursorColor;
         cursorBlink = other.cursorBlink;
+        onTextInput = other.onTextInput;
+        onSubmit = other.onSubmit;
         onTextInput.SetSenderPointer(this);
         onSubmit.SetSenderPointer(this);
 
