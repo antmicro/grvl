@@ -560,6 +560,36 @@ namespace grvl {
         return true;
     }
 
+    bool VerticalScrollView::ScrollByWheel(float deltaX, float deltaY)
+    {
+        if(!scrollingEnabled || deltaY == 0.0f) {
+            return false;
+        }
+
+        // Keep what is less than a pixel, or a slow move on a touchpad would not scroll at all
+        const float distance = deltaY * WheelStep + wheelRemainder;
+        const int32_t pixels = static_cast<int32_t>(distance);
+        const int32_t target = Clamp(Scroll + pixels, 0, ScrollMax);
+
+        if(pixels != 0 && target == Scroll) {
+            wheelRemainder = 0.0f;
+            return false; // at the end, let the container scroll
+        }
+        wheelRemainder = distance - static_cast<float>(pixels);
+
+        // stop scrolling started by a finger
+        animation = 0;
+        dSpeed = 0;
+        currentOverscrollBarSize = 0;
+
+        ScrollChange += target - Scroll;
+        Scroll = target;
+
+        scrollIndicatorOpacity = scrollIndicatorColor >> 24; // NOLINT
+        scrollIndicatorTimestamp = grvl::Callbacks()->get_timestamp();
+        return true;
+    }
+
     void VerticalScrollView::CheckPlacement()
     {
         if(header) {

@@ -1367,8 +1367,16 @@ namespace grvl {
         MarkUserActivity();
         pointer = { x, y, deltaX, deltaY };
 
-        if(Component* target = FindPointerEventTarget(FindPointerPath(x, y), PointerEventType::Wheel)) {
-            QueuePointerEvent(target, PointerEventType::Wheel);
+        // the innermost component that handles the wheel, or can scroll, takes it
+        const std::vector<Component*> path = FindPointerPath(x, y);
+        for(auto component = path.rbegin(); component != path.rend(); ++component) {
+            if((*component)->HasPointerEvent(PointerEventType::Wheel)) {
+                QueuePointerEvent(*component, PointerEventType::Wheel);
+                break;
+            }
+            if((*component)->ScrollByWheel(deltaX, deltaY)) {
+                break;
+            }
         }
         pointer = { x, y };
     }

@@ -58,6 +58,10 @@ namespace grvl {
                                                   int32_t modificator = 0);
         bool FindPointerPath(int32_t x, int32_t y, std::vector<Component*>& path) override;
 
+        /// Scroll distance for one notch of the wheel, in pixels.
+        static constexpr float WheelStep = 40.0f;
+        bool ScrollByWheel(float deltaX, float deltaY) override;
+
         void EnableScrolling();
         void DisableScrolling();
         void SetScrolling(bool enable);
@@ -93,6 +97,7 @@ namespace grvl {
         int32_t prevDeltaY { 0 };
         int32_t prevDeltaX { 0 };
         int32_t itemsHeight { 0 };
+        float wheelRemainder { 0 }; // part of a pixel left from the last rotation of the wheel
         int8_t animation { 0 };
         float dSpeed { 0 };
         uint32_t ElementColor { COLOR_ARGB8888_BROWN };

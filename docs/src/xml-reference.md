@@ -156,6 +156,10 @@ What is under the pointer is found like for a touch.
 In particular, a container without a child under the pointer lets the pointer through to what is below it, unless the container has any of these callbacks.
 An open popup hides everything else from the pointer.
 
+The wheel scrolls a ScrollPanel, ListView or GridView with scrolling enabled without any callback.
+An onWheel callback of the view itself, or of a component in it, replaces this.
+At the end of its content the view leaves the wheel to the containers it is in.
+
 To get the position of the pointer and the rotation of the wheel, call `GetPointer()` in the callback, see the [JavaScript reference](js-reference).
 
 ```xml

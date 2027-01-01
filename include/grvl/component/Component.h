@@ -227,6 +227,12 @@ namespace grvl {
         /// @return Whether the pointer is over the component. If not, the path is left as it was.
         virtual bool FindPointerPath(int32_t x, int32_t y, std::vector<Component*>& path);
 
+        /// Called when the wheel is rotated over the component and nothing inside of it took the rotation.
+        ///
+        /// @param deltaX, deltaY Rotation, see Pointer.
+        /// @return Whether the component scrolled. If not, its container gets the rotation.
+        virtual bool ScrollByWheel(float deltaX, float deltaY) { return false; }
+
         virtual void SetIsFocused(bool value);
         bool IsFocused() const { return isFocused; }
 
