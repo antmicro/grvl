@@ -92,6 +92,7 @@ namespace grvl {
     }
 
     class Component;
+    class Container;
     using ComponentFactory = Component* (*)(XmlElement xml);
 
     void register_component_factory(ComponentFactory factory, const char* name);
@@ -142,6 +143,17 @@ namespace grvl {
         virtual ~Component();
 
         virtual Component* Clone() const;
+
+        /// @return The container the component was added to, or NULL.
+        Container* GetParent() const { return parent; }
+
+        /// Draws the component above the other ones in its container, it also gets touches before them.
+        ///
+        /// @remark
+        /// For containers that place their children by x and y. In a GridRow the order is the position.
+        void BringToFront();
+        /// Draws the component below the other ones in its container.
+        void SendToBack();
 
         void SetID(const char* id);
         void SetParentID(const char* id);
@@ -293,6 +305,9 @@ namespace grvl {
 
         void PushJSObjectOnStack(duk_context* ctx);
 
+        GENERATE_DUK_MEMBER_FUNCTION(Component, BringToFront)
+        GENERATE_DUK_MEMBER_FUNCTION(Component, SendToBack)
+
         GENERATE_DUK_STRING_GETTER(Component, ID, GetID)
         GENERATE_DUK_STRING_GETTER(Component, ParentID, GetParentID)
 
@@ -406,6 +421,7 @@ namespace grvl {
 
     private:
         friend class Manager;
+        friend class Container;
 
         using PointerEvents = std::array<Event, static_cast<size_t>(PointerEventType::Count)>;
 
@@ -414,6 +430,7 @@ namespace grvl {
 
         // Most components have none, so they only pay for a pointer
         std::unique_ptr<PointerEvents> pointerEvents {};
+        Container* parent { nullptr };
         // The Manager may keep a pointer to this component
         bool trackedByPointer { false };
     };

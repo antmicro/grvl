@@ -49,6 +49,7 @@ namespace grvl {
 
     void CustomView::AddElement(Component* element)
     {
+        SetAsParentOf(element);
         Elements.push_back(element);
     }
 

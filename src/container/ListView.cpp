@@ -70,6 +70,7 @@ namespace grvl {
             scrollIndicatorHeight = std::max((int)((float)Height / (float)itemsHeight * Height), minSHeight);
         }
 
+        SetAsParentOf(component);
         Elements.push_back(component);
     }
 

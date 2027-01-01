@@ -51,6 +51,9 @@ namespace grvl {
         virtual void AddElement(Component* el);
         virtual void RemoveElement(const char* elementId);
 
+        /// Moves a child to another place in the order of drawing, 0 is the bottom one.
+        void MoveElement(Component* element, size_t index);
+
         void SetIsFocused(bool value) override;
         bool IsSelection() const { return isSelection; }
         virtual void SetAsSelection(bool value);
@@ -85,6 +88,9 @@ namespace grvl {
 
         /// Finds the topmost child under the pointer, x and y are in the coordinates of the children.
         bool FindPointerPathInChildren(int32_t x, int32_t y, std::vector<Component*>& path);
+
+        /// Has to be called for each child added to Elements.
+        void SetAsParentOf(Component* element) { element->parent = this; }
 
         virtual void copyComponents(const std::vector<Component*>& other);
         virtual void deleteContainerComponents();

@@ -174,6 +174,20 @@ namespace grvl {
         return nullptr;
     }
 
+    void Component::BringToFront()
+    {
+        if(parent) {
+            parent->MoveElement(this, parent->GetElements().size() - 1);
+        }
+    }
+
+    void Component::SendToBack()
+    {
+        if(parent) {
+            parent->MoveElement(this, 0);
+        }
+    }
+
     void Component::SetID(const char* id)
     {
         ID = std::string(id);
@@ -705,6 +719,8 @@ namespace grvl {
         jsObjectBuilder.AttachMemberFunction("FadeIn", Component::JSFadeInWrapper, 3);
         jsObjectBuilder.AttachMemberFunction("FadeOut", Component::JSFadeOutWrapper, 3);
         jsObjectBuilder.AttachMemberFunction("FadeTo", Component::JSFadeToWrapper, 4);
+        jsObjectBuilder.AttachMemberFunction("BringToFront", Component::JSBringToFrontWrapper);
+        jsObjectBuilder.AttachMemberFunction("SendToBack", Component::JSSendToBackWrapper);
         jsObjectBuilder.AttachMemberFunction("Clone", Component::JSCloneWrapper);
         jsObjectBuilder.AttachMemberFunction("AddMetadata", Component::JSAddMetadataWrapper, 2);
         jsObjectBuilder.AttachMemberFunction("GetMetadata", Component::JSGetMetadataWrapper, 1);

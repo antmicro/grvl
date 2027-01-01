@@ -18,6 +18,7 @@
 #include <grvl/Manager.h>
 #include <grvl/container/Container.h>
 
+#include <algorithm>
 #include <cassert>
 
 namespace grvl {
@@ -132,6 +133,7 @@ namespace grvl {
     {
         assert(el && "Cannot pass null object");
         el->SetParentID(GetID());
+        SetAsParentOf(el);
         Elements.emplace_back(el);
     }
 
@@ -149,6 +151,22 @@ namespace grvl {
                 return;
             }
         }
+    }
+
+    void Container::MoveElement(Component* element, size_t index)
+    {
+        const auto current = std::find(Elements.begin(), Elements.end(), element);
+        if(current == Elements.end() || index >= Elements.size()) {
+            return;
+        }
+
+        const auto target = Elements.begin() + index;
+        if(current < target) {
+            std::rotate(current, current + 1, target + 1);
+        } else {
+            std::rotate(target, current, current + 1);
+        }
+        Manager::GetInstance().ScheduleRedraw();
     }
 
     std::vector<Component*>& Container::GetElements()

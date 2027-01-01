@@ -122,6 +122,17 @@ const clone = caller.Clone()
 container.AddElement(clone)
 ```
 
+#### Order of components
+
+Components of a container are drawn in the order they were added, so a later one covers an earlier one. To change this, call:
+
+```javascript
+component.BringToFront() // above all the others in its container
+component.SendToBack()   // below them
+```
+
+Touches follow the same order. This is for containers that place their children by `x` and `y`, such as `Division` and `customView`.
+
 ### Component opacity and fade animations
 
 Every component exposes a readable and writable `opacity` property ranging from `0.0` (fully transparent) to `1.0` (fully opaque).

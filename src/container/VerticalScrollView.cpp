@@ -30,6 +30,7 @@ namespace grvl {
     {
         AdjustScrollViewHeight(item);
         item->SetParentID(GetID());
+        SetAsParentOf(item);
         Elements.push_back(item);
     }
 
