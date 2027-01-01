@@ -81,6 +81,7 @@ namespace grvl {
         AddGlobalFunction("ScheduleRedraw", JSEngine::ScheduleRedraw, 0);
         AddGlobalFunction("GetPrefabById", JSEngine::GetPrefabById, 1);
         AddGlobalFunction("GetViewport", JSEngine::GetViewport, 0);
+        AddGlobalFunction("GetPointer", JSEngine::GetPointer, 0);
     }
 
     void JSEngine::AddGlobalFunction(const char* functionName, duk_c_function func, duk_idx_t nargs)
@@ -426,6 +427,23 @@ namespace grvl {
         duk_push_string(ctx, "height");
         duk_push_c_function(ctx, GetViewportHeight, 0);
         duk_def_prop(ctx, -3, DUK_DEFPROP_HAVE_GETTER);
+
+        return RETURN_VALUE_PRESENT;
+    }
+
+    duk_ret_t JSEngine::GetPointer(duk_context* ctx)
+    {
+        const Pointer& pointer = Manager::GetInstance().GetPointer();
+
+        duk_push_object(ctx);
+        duk_push_int(ctx, pointer.x);
+        duk_put_prop_literal(ctx, -2, "x");
+        duk_push_int(ctx, pointer.y);
+        duk_put_prop_literal(ctx, -2, "y");
+        duk_push_number(ctx, pointer.wheelX);
+        duk_put_prop_literal(ctx, -2, "wheelX");
+        duk_push_number(ctx, pointer.wheelY);
+        duk_put_prop_literal(ctx, -2, "wheelY");
 
         return RETURN_VALUE_PRESENT;
     }

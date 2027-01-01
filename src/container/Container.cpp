@@ -262,6 +262,30 @@ namespace grvl {
         return Touch::TouchNotApplicable;
     }
 
+    bool Container::FindPointerPath(int32_t x, int32_t y, std::vector<Component*>& path)
+    {
+        if(!IsUnderPointer(x, y)) {
+            return false;
+        }
+        path.push_back(this);
+        if(FindPointerPathInChildren(x - X, y - Y, path) || HasPointerEvents()) {
+            return true;
+        }
+        path.pop_back();
+        return false;
+    }
+
+    bool Container::FindPointerPathInChildren(int32_t x, int32_t y, std::vector<Component*>& path)
+    {
+        // the last child is drawn on top
+        for(auto child = Elements.rbegin(); child != Elements.rend(); ++child) {
+            if((*child)->FindPointerPath(x, y, path)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     void Container::PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder)
     {
         Component::PopulateJavaScriptObject(jsObjectBuilder);

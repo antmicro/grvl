@@ -20,6 +20,7 @@
 #include <grvl/Misc.h>
 #include <grvl/Mutex.h>
 #include <grvl/Painter.h>
+#include <grvl/Pointer.h>
 #include <grvl/Queue.h>
 #include <grvl/component/Button.h>
 #include <grvl/component/Checkbox.h>
@@ -51,7 +52,9 @@
 
 #include <grvl/impl/Element.h>
 
+#include <array>
 #include <chrono>
+#include <deque>
 #include <map>
 #include <math.h>
 #include <memory>
@@ -214,6 +217,27 @@ namespace grvl {
         /// @param touchX Position in axis X where the touch event was detected.
         /// @param touchY Position in axis Y where the touch event was detected.
         void ProcessTouchPoint(bool touched, uint32_t touchX, uint32_t touchY);
+
+        /// Handles a move of a pointer that can hover, e.g. of a mouse, whether any button is pressed or not.
+        ///
+        /// @remark
+        /// The pointer methods are for what a touch can't do. They don't replace ProcessTouchPoint(), which the left
+        /// button has to be passed to. Callbacks are triggered by MainLoopIteration(), call these from its thread.
+        void ProcessPointerMotion(int32_t x, int32_t y);
+
+        /// Handles the pointer leaving the display (or the window), nothing is under it until the next motion.
+        void ProcessPointerLeave();
+
+        /// Handles a button other than the left one. Its click is a press and a release over the same component.
+        void ProcessPointerButton(PointerButton button, bool pressed, int32_t x, int32_t y);
+
+        /// Handles the wheel, for the directions and units of the deltas see Pointer.
+        void ProcessPointerWheel(float deltaX, float deltaY, int32_t x, int32_t y);
+
+        /// @return During a pointer event: the state of the pointer at that event. Otherwise: the last known position
+        /// of the pointer or the touch, e.g. the place of the click in an onClick callback.
+        const Pointer& GetPointer() const { return pointer; }
+
         void SetWorkingDirectory(std::string path);
         std::string GetWorkingDirectory();
 
@@ -525,6 +549,28 @@ namespace grvl {
         Popup* OpenPopup(const char* name);
 
         void ProcessEvents();
+
+        friend class Component;
+
+        struct PendingPointerEvent {
+            Component* target;
+            PointerEventType type;
+            Pointer pointer;
+        };
+
+        Pointer pointer {};
+        bool pointerPresent { false };
+        // the components under the pointer, the innermost one last
+        std::vector<Component*> hoverPath;
+        std::array<Component*, static_cast<size_t>(PointerButton::Count)> pointerPressTargets {};
+        std::deque<PendingPointerEvent> pointerEvents;
+
+        std::vector<Component*> FindPointerPath(int32_t x, int32_t y);
+        void UpdateHover();
+        void QueuePointerEvent(Component* target, PointerEventType type);
+        void ProcessPointerEvents();
+        /// Drops everything about a component that is being deleted.
+        void ForgetPointerTarget(const Component* component);
         bool UpdateAnimationWindowOffset();
         void ShowPopup();
 

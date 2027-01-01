@@ -549,6 +549,17 @@ namespace grvl {
         return Touch::TouchHandled;
     }
 
+    bool VerticalScrollView::FindPointerPath(int32_t x, int32_t y, std::vector<Component*>& path)
+    {
+        // also where it has no child: as for a touch, the whole view scrolls
+        if(!IsUnderPointer(x, y)) {
+            return false;
+        }
+        path.push_back(this);
+        FindPointerPathInChildren(x - X, y - Y + Scroll, path);
+        return true;
+    }
+
     void VerticalScrollView::CheckPlacement()
     {
         if(header) {

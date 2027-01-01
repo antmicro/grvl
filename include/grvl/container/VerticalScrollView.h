@@ -56,6 +56,8 @@ namespace grvl {
 
         virtual Touch::TouchResponse ProcessTouch(const Touch& tp, int32_t ParentX, int32_t ParentY,
                                                   int32_t modificator = 0);
+        bool FindPointerPath(int32_t x, int32_t y, std::vector<Component*>& path) override;
+
         void EnableScrolling();
         void DisableScrolling();
         void SetScrolling(bool enable);

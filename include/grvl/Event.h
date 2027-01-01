@@ -66,7 +66,7 @@ namespace grvl {
         void SetSenderPointer(void* sender);
         void SetCallback(CallbackPointer Callback, const ArgVector& argVector);
 
-        bool IsSet();
+        bool IsSet() const;
 
     private:
         ArgVector argVec;

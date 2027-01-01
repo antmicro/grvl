@@ -390,6 +390,12 @@
         <xs:attribute name="textColor" type="colorType" />
         <xs:attribute name="onClick" type="functionType" />
         <xs:attribute name="onPress" type="functionType" />
+        <xs:attribute name="onPointerEnter" type="functionType" />
+        <xs:attribute name="onPointerLeave" type="functionType" />
+        <xs:attribute name="onPointerMove" type="functionType" />
+        <xs:attribute name="onRightClick" type="functionType" />
+        <xs:attribute name="onMiddleClick" type="functionType" />
+        <xs:attribute name="onWheel" type="functionType" />
         <xs:attribute name="borderType" type="xs:string" />
         <xs:attribute name="borderColor" type="colorType" />
         <xs:attribute name="borderArcRadius" type="xs:float" />

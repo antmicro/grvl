@@ -129,8 +129,43 @@ Each component has the following attributes:
 * onClick (callback)
 * onPress (callback)
 * onRelease (callback)
+* onPointerEnter, onPointerLeave, onPointerMove, onRightClick, onMiddleClick, onWheel (callbacks, see [Pointer events](#pointer-events))
 
 Containers can also be specified as `selection`, which makes it a single-choice container, meaning that only one child component can be active and will remain active until another component from that container is activated.
+
+### Pointer events
+
+A mouse can do more than a touch. Each component and screen can have these callbacks:
+
+| Attribute | Triggered when |
+| --- | --- |
+| onPointerEnter | the pointer gets over the component |
+| onPointerLeave | the pointer is no longer over the component, also when something else covers it, it gets hidden, or the pointer leaves the window |
+| onPointerMove | the pointer moves over the component |
+| onRightClick | the right button is pressed and released over the component |
+| onMiddleClick | the middle button is pressed and released over the component |
+| onWheel | the wheel is rotated, or a touchpad scrolled, over the component |
+
+The left button acts as a touch: use onClick, onPress and onRelease for it.
+
+onPointerEnter and onPointerLeave are triggered for the topmost component under the pointer and for all the containers it is in.
+The other callbacks are triggered once, for the innermost of these components that has the callback.
+Thus one onRightClick on a container serves all of its children.
+
+What is under the pointer is found like for a touch.
+In particular, a container without a child under the pointer lets the pointer through to what is below it, unless the container has any of these callbacks.
+An open popup hides everything else from the pointer.
+
+To get the position of the pointer and the rotation of the wheel, call `GetPointer()` in the callback, see the [JavaScript reference](js-reference).
+
+```xml
+<Division id="file" x="0" y="0" width="200" height="40" onPointerEnter="Highlight" onPointerLeave="RemoveHighlight" onRightClick="ShowFileMenu">
+    <Label id="name" x="0" y="0" width="200" height="40" text="notes.txt" font="roboto" />
+</Division>
+```
+
+These callbacks need a platform that supports a mouse.
+An application that passes its input to grvl itself has to call `ProcessPointerMotion()`, `ProcessPointerLeave()`, `ProcessPointerButton()` and `ProcessPointerWheel()` of `Manager`, next to `ProcessTouchPoint()`.
 
 ## Generic screen attributes
 

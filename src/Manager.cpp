@@ -20,6 +20,7 @@
 #include <grvl/Transition.h>
 #include <grvl/XMLPreprocessor.h>
 
+#include <algorithm>
 #include <cassert>
 #include <grvl/File.h>
 #include <grvl/JSEngine.h>
@@ -1260,6 +1261,7 @@ namespace grvl {
 
             this->previousX = touchX;
             this->previousY = touchY;
+            pointer = { static_cast<int32_t>(touchX), static_cast<int32_t>(touchY) };
         }
 
         if(!previousTouchState && !touched) { // Idle
@@ -1308,6 +1310,158 @@ namespace grvl {
             }
         }
         previousTouchState = touched;
+    }
+
+    static Component* FindPointerEventTarget(const std::vector<Component*>& path, PointerEventType type)
+    {
+        const auto target = std::find_if(path.rbegin(), path.rend(), [type](const Component* component) {
+            return component->HasPointerEvent(type);
+        });
+        return target != path.rend() ? *target : nullptr;
+    }
+
+    void Manager::ProcessPointerMotion(int32_t x, int32_t y)
+    {
+        MarkUserActivity();
+        pointerPresent = true;
+        pointer = { x, y };
+
+        UpdateHover();
+        if(Component* target = FindPointerEventTarget(hoverPath, PointerEventType::Move)) {
+            QueuePointerEvent(target, PointerEventType::Move);
+        }
+    }
+
+    void Manager::ProcessPointerLeave()
+    {
+        MarkUserActivity();
+        pointerPresent = false;
+        UpdateHover();
+    }
+
+    void Manager::ProcessPointerButton(PointerButton button, bool pressed, int32_t x, int32_t y)
+    {
+        MarkUserActivity();
+        pointer = { x, y };
+
+        const PointerEventType type = button == PointerButton::Right ? PointerEventType::RightClick : PointerEventType::MiddleClick;
+        Component* target = FindPointerEventTarget(FindPointerPath(x, y), type);
+        Component*& pressTarget = pointerPressTargets[static_cast<size_t>(button)];
+
+        if(pressed) {
+            pressTarget = target;
+            if(target) {
+                target->trackedByPointer = true;
+            }
+            return;
+        }
+
+        if(target && target == pressTarget) {
+            QueuePointerEvent(target, type);
+        }
+        pressTarget = nullptr;
+    }
+
+    void Manager::ProcessPointerWheel(float deltaX, float deltaY, int32_t x, int32_t y)
+    {
+        MarkUserActivity();
+        pointer = { x, y, deltaX, deltaY };
+
+        if(Component* target = FindPointerEventTarget(FindPointerPath(x, y), PointerEventType::Wheel)) {
+            QueuePointerEvent(target, PointerEventType::Wheel);
+        }
+        pointer = { x, y };
+    }
+
+    std::vector<Component*> Manager::FindPointerPath(int32_t x, int32_t y)
+    {
+        // the same order as in ProcessTouchPoint()
+        std::vector<Component*> path;
+
+        if(CurrentPopup && CurrentPopup->IsVisible()) {
+            CurrentPopup->FindPointerPath(x, y, path);
+            return path;
+        }
+
+        if(TopPanel && TopPanel->FindPointerPath(x, y, path)) {
+            return path;
+        }
+
+        if(ManagerState == Refreshing && ActiveScreen) {
+            Panel* header = ActiveScreen->GetHeader();
+            if(header && header->FindPointerPath(x, y - GetTopPanelHeight(), path)) {
+                return path;
+            }
+            ActiveScreen->FindPointerPath(x, y - GetTotalHeadersHeight(), path);
+        }
+        return path;
+    }
+
+    void Manager::UpdateHover()
+    {
+        const std::vector<Component*> previous = std::move(hoverPath);
+        hoverPath = pointerPresent ? FindPointerPath(pointer.x, pointer.y) : std::vector<Component*> {};
+
+        const auto contains = [](const std::vector<Component*>& path, const Component* component) {
+            return std::find(path.begin(), path.end(), component) != path.end();
+        };
+
+        // leave from the inside out, enter from the outside in
+        for(auto component = previous.rbegin(); component != previous.rend(); ++component) {
+            if(!contains(hoverPath, *component)) {
+                QueuePointerEvent(*component, PointerEventType::Leave);
+            }
+        }
+        for(Component* component : hoverPath) {
+            component->trackedByPointer = true;
+            if(!contains(previous, component)) {
+                QueuePointerEvent(component, PointerEventType::Enter);
+            }
+        }
+    }
+
+    void Manager::QueuePointerEvent(Component* target, PointerEventType type)
+    {
+        if(!target->HasPointerEvent(type)) {
+            return;
+        }
+        target->trackedByPointer = true;
+
+        // A mouse can report more often than the main loop runs: merge what would be a row of the same callbacks
+        if(!pointerEvents.empty() && pointerEvents.back().target == target && pointerEvents.back().type == type) {
+            Pointer& last = pointerEvents.back().pointer;
+            if(type == PointerEventType::Move) {
+                last = pointer;
+                return;
+            }
+            if(type == PointerEventType::Wheel) {
+                last = { pointer.x, pointer.y, last.wheelX + pointer.wheelX, last.wheelY + pointer.wheelY };
+                return;
+            }
+        }
+        pointerEvents.push_back({ target, type, pointer });
+    }
+
+    void Manager::ProcessPointerEvents()
+    {
+        while(!pointerEvents.empty()) {
+            const PendingPointerEvent event = pointerEvents.front();
+            pointerEvents.pop_front();
+
+            const Pointer current = pointer;
+            pointer = event.pointer;
+            event.target->TriggerPointerEvent(event.type);
+            pointer = current;
+        }
+    }
+
+    void Manager::ForgetPointerTarget(const Component* component)
+    {
+        hoverPath.erase(std::remove(hoverPath.begin(), hoverPath.end(), component), hoverPath.end());
+        std::replace(pointerPressTargets.begin(), pointerPressTargets.end(), const_cast<Component*>(component), static_cast<Component*>(nullptr));
+        pointerEvents.erase(std::remove_if(pointerEvents.begin(), pointerEvents.end(),
+                                           [component](const PendingPointerEvent& event) { return event.target == component; }),
+                            pointerEvents.end());
     }
 
     void Manager::ProcessKeyInput(bool pressed, uint32_t code, uint32_t legacyCode)
@@ -1777,7 +1931,13 @@ namespace grvl {
         // events
         Transition::UpdateAll();
 
+        // what is under a pointer that doesn't move can change too, e.g. when a popup opens
+        if(pointerPresent || !hoverPath.empty()) {
+            UpdateHover();
+        }
+
         // process events
+        ProcessPointerEvents();
         ProcessEvents();
 
         if(!shouldDraw)

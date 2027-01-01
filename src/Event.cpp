@@ -41,7 +41,7 @@ namespace grvl {
         }
     }
 
-    bool Event::IsSet()
+    bool Event::IsSet() const
     {
         return (bool)eventCallback;
     }

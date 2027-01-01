@@ -111,6 +111,7 @@ namespace grvl {
         onClick.SetSenderPointer(this);
         onLongPress.SetSenderPointer(this);
         onLongPressRepeat.SetSenderPointer(this);
+        CopyPointerEvents(other);
     }
 
     Component& Component::operator=(const Component& other)
@@ -152,12 +153,16 @@ namespace grvl {
         onClick.SetSenderPointer(this);
         onLongPress.SetSenderPointer(this);
         onLongPressRepeat.SetSenderPointer(this);
+        CopyPointerEvents(other);
 
         return *this;
     }
 
     Component::~Component()
     {
+        if(trackedByPointer) {
+            Manager::GetInstance().ForgetPointerTarget(this);
+        }
         if(JavascriptObject != nullptr) {
             JSEngine::ForgetObject(JavascriptObject);
         }
@@ -528,6 +533,58 @@ namespace grvl {
         onLongPressRepeat.SetSenderPointer(this);
     }
 
+    void Component::SetPointerEvent(PointerEventType type, const Event& event)
+    {
+        if(pointerEvents == nullptr) {
+            pointerEvents = std::make_unique<PointerEvents>();
+        }
+        Event& destination = (*pointerEvents)[static_cast<size_t>(type)];
+        destination = event;
+        destination.SetSenderPointer(this);
+    }
+
+    bool Component::HasPointerEvent(PointerEventType type) const
+    {
+        return pointerEvents != nullptr && (*pointerEvents)[static_cast<size_t>(type)].IsSet();
+    }
+
+    void Component::CopyPointerEvents(const Component& other)
+    {
+        pointerEvents = nullptr;
+        if(other.pointerEvents == nullptr) {
+            return;
+        }
+        pointerEvents = std::make_unique<PointerEvents>(*other.pointerEvents);
+        for(Event& event : *pointerEvents) {
+            event.SetSenderPointer(this);
+        }
+    }
+
+    void Component::TriggerPointerEvent(PointerEventType type)
+    {
+        if(!HasPointerEvent(type)) {
+            return;
+        }
+        // A copy, as the callback can delete the component, and the event with it
+        Event event = (*pointerEvents)[static_cast<size_t>(type)];
+        event.SetSenderPointer(this);
+        event.Trigger();
+    }
+
+    bool Component::IsUnderPointer(int32_t x, int32_t y) const
+    {
+        return Visible && x >= X && y >= Y && x < X + Width && y < Y + Height;
+    }
+
+    bool Component::FindPointerPath(int32_t x, int32_t y, std::vector<Component*>& path)
+    {
+        if(!IsUnderPointer(x, y)) {
+            return false;
+        }
+        path.push_back(this);
+        return true;
+    }
+
     void Component::SetIsFocused(bool value)
     {
         isFocused = value;
@@ -587,6 +644,20 @@ namespace grvl {
         this->SetOnClickEvent(man->GetOrCreateCallback(xml.Attribute("onClick").ParseCallback().GetOr({})));
         this->SetOnReleaseEvent(man->GetOrCreateCallback(xml.Attribute("onRelease").ParseCallback().GetOr({})));
         this->SetOnPressEvent(man->GetOrCreateCallback(xml.Attribute("onPress").ParseCallback().GetOr({})));
+
+        static constexpr std::pair<const char*, PointerEventType> pointerAttributes[] {
+            { "onPointerEnter", PointerEventType::Enter },
+            { "onPointerLeave", PointerEventType::Leave },
+            { "onPointerMove", PointerEventType::Move },
+            { "onRightClick", PointerEventType::RightClick },
+            { "onMiddleClick", PointerEventType::MiddleClick },
+            { "onWheel", PointerEventType::Wheel },
+        };
+        for(const auto& [attribute, type] : pointerAttributes) {
+            if(auto callback = xml.Attribute(attribute).ParseCallback()) {
+                this->SetPointerEvent(type, man->GetOrCreateCallback(callback.Get()));
+            }
+        }
     }
 
     void Component::AddMetadata(std::string key, std::string value)

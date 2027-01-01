@@ -62,7 +62,28 @@ These functions can be called from any place in JavaScript code:
 - `SetActiveScreen(screenID)` - sets screen with given ID as active
 - `GetTopPanel()` - returns top panel component
 - `GetBottomPanel()` - returns bottom panel component
+- `GetPointer()` - returns an object that describes the pointer, see [below](#pointer)
 - `GetPrefabById(prefabID)` - returns prefab with given ID if available
+
+#### Pointer
+
+The object returned by `GetPointer()` has these properties:
+
+- `x`, `y` - position on the display, in pixels
+- `wheelX`, `wheelY` - rotation of the wheel in notches, positive to the right and down. They can be fractions, e.g. for a touchpad, and are 0 outside of an `onWheel` callback
+
+In the callback of a [pointer event](xml-reference.md#pointer-events) they describe the pointer at the time of the event.
+In other callbacks `x` and `y` are the last known position, so they also work in e.g. `onClick`:
+
+```javascript
+function ShowFileMenu(caller) {
+    var pointer = GetPointer();
+    var menu = GetElementById("menu");
+    menu.x = pointer.x;
+    menu.y = pointer.y;
+    menu.visibility = true;
+}
+```
 
 ### Members
 

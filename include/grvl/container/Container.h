@@ -60,6 +60,8 @@ namespace grvl {
 
         Touch::TouchResponse ProcessTouch(const Touch& tp, int32_t ParentX, int32_t ParentY, int32_t modificator = 0) override;
 
+        bool FindPointerPath(int32_t x, int32_t y, std::vector<Component*>& path) override;
+
         void PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder) override;
         static duk_ret_t JSGetElementByIdWrapper(duk_context* ctx);
         static duk_ret_t JSGetElementByIndexWrapper(duk_context* ctx);
@@ -80,6 +82,9 @@ namespace grvl {
         virtual void InitFromXML(XmlElement xml) override;
 
         virtual Component* TryToGetElementFromChildContainer(Component* possible_container, const char* searched_component_id);
+
+        /// Finds the topmost child under the pointer, x and y are in the coordinates of the children.
+        bool FindPointerPathInChildren(int32_t x, int32_t y, std::vector<Component*>& path);
 
         virtual void copyComponents(const std::vector<Component*>& other);
         virtual void deleteContainerComponents();

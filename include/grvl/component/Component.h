@@ -22,16 +22,20 @@
 #include <grvl/Event.h>
 #include <grvl/JSObjectBuilder.h>
 #include <grvl/Painter.h>
+#include <grvl/Pointer.h>
 #include <grvl/Touch.h>
 #include <grvl/Transition.h>
 #include <grvl/impl/Element.h>
 
 #include <duktape.h>
 
+#include <array>
+#include <memory>
 #include <stdint.h>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <vector>
 
 namespace grvl {
     class Compositor;
@@ -208,6 +212,21 @@ namespace grvl {
         void SetOnLongPressEvent(const Event& event);
         void SetOnLongPressRepeatEvent(const Event& event);
 
+        /// Sets the event triggered when the pointer does something with the component.
+        ///
+        /// Enter and Leave are sent to each component under the pointer, also to the containers of the topmost one.
+        /// The other ones only to the topmost component that has an event of the type.
+        void SetPointerEvent(PointerEventType type, const Event& event);
+        bool HasPointerEvent(PointerEventType type) const;
+
+        /// Finds what is under the pointer, by the same rules as for a touch: a container without a child at the
+        /// point lets the pointer through to what is below it, unless it has a pointer event itself.
+        ///
+        /// @param x, y Position in the coordinates of the parent.
+        /// @param path Gets this component and the ones inside of it, the innermost one last.
+        /// @return Whether the pointer is over the component. If not, the path is left as it was.
+        virtual bool FindPointerPath(int32_t x, int32_t y, std::vector<Component*>& path);
+
         virtual void SetIsFocused(bool value);
         bool IsFocused() const { return isFocused; }
 
@@ -372,9 +391,25 @@ namespace grvl {
         Touch::TouchResponse OnMoveCase(const Touch& tp, int32_t ParentX, int32_t ParentY);
         virtual void InvalidateState() { }
 
+        bool IsUnderPointer(int32_t x, int32_t y) const;
+        bool HasPointerEvents() const { return pointerEvents != nullptr; }
+
         virtual void InitFromXML(XmlElement xml);
 
         void* JavascriptObject { nullptr };
+
+    private:
+        friend class Manager;
+
+        using PointerEvents = std::array<Event, static_cast<size_t>(PointerEventType::Count)>;
+
+        void CopyPointerEvents(const Component& other);
+        void TriggerPointerEvent(PointerEventType type);
+
+        // Most components have none, so they only pay for a pointer
+        std::unique_ptr<PointerEvents> pointerEvents {};
+        // The Manager may keep a pointer to this component
+        bool trackedByPointer { false };
     };
 
 } /* namespace grvl */
