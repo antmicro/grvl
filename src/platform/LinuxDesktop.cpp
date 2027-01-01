@@ -161,9 +161,42 @@ namespace grvl {
 
         while(SDL_PollEvent(&event)) {
             switch(event.type) {
-                case SDL_MOUSEWHEEL:
-                    Manager::GetInstance().MarkUserActivity();
+                case SDL_MOUSEMOTION:
+                    // SDL also makes mouse events from touches, but a finger can't hover
+                    if(event.motion.which != SDL_TOUCH_MOUSEID) {
+                        Manager::GetInstance().ProcessPointerMotion(event.motion.x, event.motion.y);
+                    }
                     break;
+
+                case SDL_WINDOWEVENT:
+                    if(event.window.event == SDL_WINDOWEVENT_LEAVE) {
+                        Manager::GetInstance().ProcessPointerLeave();
+                    }
+                    break;
+
+                case SDL_MOUSEBUTTONDOWN:
+                case SDL_MOUSEBUTTONUP:
+                    if(event.button.button == SDL_BUTTON_RIGHT || event.button.button == SDL_BUTTON_MIDDLE) {
+                        Manager::GetInstance().ProcessPointerButton(
+                            event.button.button == SDL_BUTTON_RIGHT ? PointerButton::Right : PointerButton::Middle,
+                            event.type == SDL_MOUSEBUTTONDOWN, event.button.x, event.button.y);
+                    }
+                    break;
+
+                case SDL_MOUSEWHEEL: {
+                    int pointerX, pointerY;
+                    SDL_GetMouseState(&pointerX, &pointerY);
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+                    const float wheelX = event.wheel.preciseX;
+                    const float wheelY = event.wheel.preciseY;
+#else
+                    const float wheelX = event.wheel.x;
+                    const float wheelY = event.wheel.y;
+#endif
+                    // positive is up in SDL
+                    Manager::GetInstance().ProcessPointerWheel(wheelX, -wheelY, pointerX, pointerY);
+                    break;
+                }
 
                 case SDL_TEXTINPUT:
                     Manager::GetInstance().ProcessTextInput(event.text.text);
