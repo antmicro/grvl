@@ -208,7 +208,7 @@ It can also contain `<key>` that can have the following attributes:
 
 ### Colors
 
-Uses the `#aarrggbb` format color, or `@name` for a color of the current [palette](#palette).
+Uses the `#aarrggbb` format color, or `@name` for a color of the current [palette](#palette). The alpha (`aa`) applies to text and icons too: `#80ffffff` is half transparent, and `#00ffffff` or `#ffffff` is not visible.
 
 ### Alignment
 

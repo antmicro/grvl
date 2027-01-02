@@ -40,15 +40,24 @@ namespace {
         uint8_t pixel { 0xFF };
     };
 
-    std::vector<int> DrawnColumns(KernedFont& font, const char* text)
+    /// Draws text at (0, 0) of a 50x1 framebuffer filled with one pixel value, and returns the pixels
+    template <typename Pixel>
+    std::array<Pixel, 50> DrawText(Font& font, const char* text, uint32_t color, Format format, Pixel fill = 0)
     {
-        std::array<uint32_t, 50> pixels {};
+        std::array<Pixel, 50> pixels;
+        pixels.fill(fill);
         auto* buffer = reinterpret_cast<uint8_t*>(pixels.data());
-        SoftwareCompositor compositor { 50, 1, Format::XRGB8888, { buffer, buffer } };
+        SoftwareCompositor compositor { 50, 1, format, { buffer, buffer } };
         Painter& painter = compositor.GetFramebufferPainter();
         painter.PushDrawingBound(0, 0, 50, 1);
-        painter.DisplayAntialiasedString(&font, 0, 0, text, 0xFFFFFFFF);
+        painter.DisplayAntialiasedString(&font, 0, 0, text, color);
         painter.PopDrawingBound();
+        return pixels;
+    }
+
+    std::vector<int> DrawnColumns(KernedFont& font, const char* text)
+    {
+        const auto pixels = DrawText<uint32_t>(font, text, 0xFFFFFFFF, Format::XRGB8888);
 
         std::vector<int> columns;
         for(int x = 0; x < 50; x++) {
@@ -97,4 +106,40 @@ TEST_CASE("Size of a TrueType font", "[font]")
 
     TrueTypeFont fraction { data, 100.9f, FontSizeUnit::Em };
     CHECK(fraction.GetGlyph('H').height == 74);
+}
+
+TEST_CASE("Text has the alpha of its color", "[font]")
+{
+    gui_callbacks_t callbacks {};
+    grvl::grvl::Init(&callbacks);
+
+    KernedFont font;
+
+    SECTION("Opaque")
+    {
+        CHECK((DrawText<uint32_t>(font, "A", 0xFFFF0000, Format::XRGB8888)[0] & 0xFFFFFF) == 0xFF0000);
+    }
+
+    SECTION("Blended")
+    {
+        CHECK((DrawText<uint32_t>(font, "A", 0x80FF0000, Format::XRGB8888)[0] & 0xFFFFFF) == 0x800000);
+        CHECK(DrawText<uint16_t>(font, "A", 0x80FF0000, Format::RGB565)[0] == 0x8000);
+    }
+
+    SECTION("Together with the coverage of the glyph")
+    {
+        font.pixel = 0x80;
+        CHECK((DrawText<uint32_t>(font, "A", 0x80FF0000, Format::XRGB8888)[0] & 0xFFFFFF) == 0x400000);
+        CHECK(DrawText<uint16_t>(font, "A", 0x80FF0000, Format::RGB565)[0] == 0x4000);
+    }
+
+    SECTION("Onto a transparent layer")
+    {
+        CHECK(DrawText<uint32_t>(font, "A", 0x80FF0000, Format::ARGB8888)[0] == 0x80FF0000);
+    }
+
+    SECTION("Not visible")
+    {
+        CHECK(DrawText<uint32_t>(font, "A", 0x00FF0000, Format::ARGB8888, 0xFF123456)[0] == 0xFF123456);
+    }
 }

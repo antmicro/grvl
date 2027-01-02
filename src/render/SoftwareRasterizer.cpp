@@ -904,14 +904,14 @@ namespace grvl {
 
             grvl::Callbacks()->blit_clt(
                 inputMem, backgroundMem, outputMem, PixelsPerLine, NumberOfLines, inOffset, backgroundOffset, outOffset,
-                inPixelFormat, backgroundPixelFormat, outPixelFormat, 0, backCLT, frontCLT);
+                inPixelFormat, backgroundPixelFormat, outPixelFormat, COLOR_ARGB8888_BLACK, backCLT, frontCLT);
 
             return;
         }
 
         grvl::Callbacks()->blit(
             inputMem, backgroundMem, outputMem, PixelsPerLine, NumberOfLines, inOffset, backgroundOffset, outOffset,
-            inPixelFormat, backgroundPixelFormat, outPixelFormat, 0);
+            inPixelFormat, backgroundPixelFormat, outPixelFormat, COLOR_ARGB8888_BLACK);
     }
 
     void SoftwareRasterizer::DmaFill(uintptr_t outputMem, uint32_t PixelsPerLine, uint32_t NumberOfLines, uint32_t outOffset,
@@ -1086,6 +1086,10 @@ namespace grvl {
 
     void SoftwareRasterizer::DrawGlyph(Glyph& glyph, int32_t x_src, int32_t y_src, int32_t x_dst, int32_t y_dst, int32_t width, int32_t height, uint32_t text_color) const
     {
+        if(IsColorTransparent(text_color)) {
+            return;
+        }
+
         Format outPixelFormat = GetPixelFormat();
         int inBytes = GetFormatStride(Format::A8);
         int outBytes = GetFormatStride(outPixelFormat);

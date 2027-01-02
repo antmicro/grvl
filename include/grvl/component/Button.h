@@ -187,10 +187,10 @@ namespace grvl {
         GENERATE_DUK_COLOR_SETTER(Button, ActiveTextColor, SetActiveTextColor)
 
     protected:
-        uint32_t TextColor { COLOR_ARGB8888_TRANSPARENT };
-        uint32_t ActiveTextColor { COLOR_ARGB8888_TRANSPARENT };
-        uint32_t IcoColor { COLOR_ARGB8888_TRANSPARENT };
-        uint32_t ActiveIcoColor { COLOR_ARGB8888_TRANSPARENT };
+        uint32_t TextColor { COLOR_ARGB8888_BLACK };
+        uint32_t ActiveTextColor { COLOR_ARGB8888_BLACK };
+        uint32_t IcoColor { COLOR_ARGB8888_BLACK };
+        uint32_t ActiveIcoColor { COLOR_ARGB8888_BLACK };
         int32_t TextTopOffset { 0 };
         int32_t IcoChar;
         Font* IcoFont;

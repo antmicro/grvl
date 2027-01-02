@@ -75,7 +75,7 @@ namespace grvl {
         uint32_t BottomPadding { 0 };
 
         uint32_t TextVerticalOffset { 0 };
-        uint32_t TextColor { 0 };
+        uint32_t TextColor { COLOR_ARGB8888_BLACK };
         Font* TextFont { nullptr };
 
         bool HasGradientBackground() const { return GradientStartColor != 0 && GradientEndColor != 0; }

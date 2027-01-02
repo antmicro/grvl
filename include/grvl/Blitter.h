@@ -23,6 +23,8 @@ namespace grvl {
 
     using DmaFillFunction = void (*)(uintptr_t dst, uint32_t xs, uint32_t ys, uint32_t offset, uint32_t color_index, Format pixel_format);
 
+    /// Draws the input over the background, or copies it if there is no background.
+    /// An A8 input is coverage for the frontColor (ARGB8888), whose alpha is scaled by it.
     using DmaBlitFunction = void (*)(uintptr_t inputMem, uintptr_t backgroundMem, uintptr_t outputMem, uint32_t PixelPerLine,
                                      uint32_t NumberOfLine, uint32_t inOffset, uint32_t backgroundOffset, uint32_t outOffset,
                                      Format inPixelFormat, Format backgroundPixelFormat, Format outPixelFormat, uint32_t frontColor);

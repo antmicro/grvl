@@ -85,7 +85,7 @@ static void Dma2dWaitIdle(const char* where)
 
 static void Dma2dBlit(uintptr_t fg_mem, uintptr_t bg_mem, uintptr_t out_mem,
                       uint32_t width, uint32_t height, uint32_t fg_off, uint32_t bg_off, uint32_t out_off,
-                      grvl::Format fg_fmt, grvl::Format bg_fmt, grvl::Format out_fmt, uint32_t fnt_alpha)
+                      grvl::Format fg_fmt, grvl::Format bg_fmt, grvl::Format out_fmt, uint32_t fnt_color)
 {
     int rc;
 
@@ -105,8 +105,9 @@ static void Dma2dBlit(uintptr_t fg_mem, uintptr_t bg_mem, uintptr_t out_mem,
     hal_dma2d.LayerCfg[1] = {
         .InputOffset = fg_off,
         .InputColorMode = grvl::FormatToDma2d(fg_fmt),
-        .AlphaMode = DMA2D_NO_MODIF_ALPHA,
-        .InputAlpha = fnt_alpha,
+        // for A8 the color is in InputAlpha, and its alpha scales the alpha of the input
+        .AlphaMode = fg_fmt == grvl::Format::A8 ? DMA2D_COMBINE_ALPHA : DMA2D_NO_MODIF_ALPHA,
+        .InputAlpha = fnt_color,
     };
 
     Dma2dWaitIdle("DmaBlit");

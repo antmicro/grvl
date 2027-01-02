@@ -89,7 +89,7 @@ namespace grvl {
         void DmaOperation(uintptr_t inputMem, uintptr_t backgroundMem, uintptr_t outputMem, uint32_t PixelsPerLine,
                           uint32_t NumberOfLines, uint32_t inOffset, uint32_t backgroundOffset, uint32_t outOffset,
                           Format inPixelFormat, Format backgroundPixelFormat, Format outPixelFormat,
-                          uint32_t frontColor = 0) const;
+                          uint32_t frontColor = COLOR_ARGB8888_BLACK) const;
 
         void DmaOperationCLT(uintptr_t inputMem, uintptr_t backgroundMem, uintptr_t outputMem, uint32_t PixelsPerLine,
                              uint32_t NumberOfLines, uint32_t inOffset, uint32_t backgroundOffset, uint32_t outOffset,

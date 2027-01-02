@@ -68,8 +68,8 @@ namespace grvl {
         Keyboard* parentKeyboard { nullptr };
         std::string secondaryText {};
         Font* secondaryTextFont { nullptr };
-        uint32_t secondaryTextColor { 0 };
-        uint32_t activeSecondaryTextColor { 0 };
+        uint32_t secondaryTextColor { COLOR_ARGB8888_BLACK };
+        uint32_t activeSecondaryTextColor { COLOR_ARGB8888_BLACK };
 
         unsigned int currentTextValueIndex { 0 };
 

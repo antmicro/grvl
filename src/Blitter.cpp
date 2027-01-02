@@ -88,6 +88,14 @@ namespace grvl {
         return fc.pack(Format::ARGB8888);
     }
 
+    /// The color with its alpha scaled by how much of a pixel is covered
+    static inline uint32_t ScaleAlpha(uint32_t color, uint32_t coverage)
+    {
+        const uint32_t alpha = color >> 24;
+        const uint32_t scaled = alpha == 0xff ? coverage : (alpha * coverage + 127) / 255;
+        return (scaled << 24) | (color & 0x00ffffff);
+    }
+
     uint32_t Blend(uint32_t bcol, uint32_t icol)
     {
         return BlendInline(bcol, icol);
@@ -174,7 +182,9 @@ namespace grvl {
             icol = LookupClt<ifmt>((uint8_t*)imem, (uint8_t*)frontCLT);
         } else {
             icol = FastConvertPixel<istride, ifmt, Format::ARGB8888>((const unsigned char*)imem);
-            if((ifmt == Format::A8) || (ifmt == Format::AXXX8888)) {
+            if(ifmt == Format::A8) {
+                icol = ScaleAlpha(font_color, icol >> 24);
+            } else if(ifmt == Format::AXXX8888) {
                 icol = (icol & 0xff000000) | (font_color & 0x00ffffff);
             }
         }
@@ -287,13 +297,13 @@ namespace grvl {
             auto* in = reinterpret_cast<const uint8_t*>(imem);
             auto* bg = reinterpret_cast<const uint8_t*>(bmem);
             auto* out = reinterpret_cast<uint8_t*>(omem);
-            const uint32_t rgb = font_color & 0x00ffffff;
             // XRGB8888 reads and writes as opaque ARGB8888
             const uint32_t opaque = (ofmt == Format::XRGB8888) ? 0xff000000 : 0;
 
             for(uint32_t y = 0; y < rows; y++) {
                 for(uint32_t x = 0; x < columns; x++) {
-                    const uint32_t a = in[x];
+                    const uint32_t icol = ScaleAlpha(font_color, in[x]);
+                    const uint32_t a = icol >> 24;
                     uint32_t px;
                     memcpy(&px, bg + x * 4, 4);
                     const uint32_t bcol = px | opaque;
@@ -302,9 +312,9 @@ namespace grvl {
                     if(a == 0) {
                         ocol = (bcol >> 24) ? bcol : 0;
                     } else if(a == 0xff) {
-                        ocol = 0xff000000 | rgb;
+                        ocol = icol;
                     } else {
-                        ocol = BlendInline(bcol, (a << 24) | rgb);
+                        ocol = BlendInline(bcol, icol);
                     }
 
                     ocol |= opaque;

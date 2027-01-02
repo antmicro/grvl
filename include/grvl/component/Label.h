@@ -58,7 +58,7 @@ namespace grvl {
         std::string Text;
         HorizontalAlignment TextHorizontalAlignment { HorizontalAlignment::Center };
         Font* TextFont { nullptr };
-        uint32_t TextColor { 0 };
+        uint32_t TextColor { COLOR_ARGB8888_BLACK };
         bool Wrapping { false };
 
     public:
