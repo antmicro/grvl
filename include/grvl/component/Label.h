@@ -49,6 +49,8 @@ namespace grvl {
     /// * frameColor              - widget frame color (default: transparent)
     /// * alignment               - horizontal alignment of the text (default: center)
     /// * wrapping                - wrap text on whitespace (default: false)
+    /// * lineHeight              - distance between the baselines of lines in pixels (default: 0, twice the height
+    ///                             of the font)
     ///
     class Label : public Component {
     public:
@@ -60,6 +62,7 @@ namespace grvl {
         Font* TextFont { nullptr };
         uint32_t TextColor { COLOR_ARGB8888_BLACK };
         bool Wrapping { false };
+        int32_t LineHeight { 0 };
 
     public:
         Label() = default;
@@ -86,6 +89,8 @@ namespace grvl {
         void SetHorizontalAlignment(HorizontalAlignment alignment);
         void SetTextFont(Font* font);
         void SetWrapping(bool wrapping);
+        /// Distance between the baselines of lines in pixels, or 0 for twice the height of the font
+        void SetLineHeight(int32_t lineHeight);
 
         /// @return Label's text.
         const char* GetText();
@@ -95,6 +100,7 @@ namespace grvl {
 
         uint32_t GetTextColor() const { return TextColor; }
         bool IsWrapping() const { return Wrapping; }
+        int32_t GetLineHeight() const { return LineHeight; }
 
         HorizontalAlignment GetMode();
         Font* GetTextFont();
@@ -116,6 +122,9 @@ namespace grvl {
 
         GENERATE_DUK_BOOLEAN_GETTER(Label, Wrapping, IsWrapping)
         GENERATE_DUK_BOOLEAN_SETTER(Label, Wrapping, SetWrapping)
+
+        GENERATE_DUK_INT_GETTER(Label, LineHeight, GetLineHeight)
+        GENERATE_DUK_INT_SETTER(Label, LineHeight, SetLineHeight)
 
     private:
         DelOnCopy<RasterizerState> rastState;

@@ -228,6 +228,8 @@ One of: `none`, `box`, `top`, `right`, `bottom`, `left`.
 * font
 * textColor
 * alignment
+* wrapping
+* lineHeight - distance between the baselines of lines in pixels, by default twice the height of the font
 
 #### Example
 

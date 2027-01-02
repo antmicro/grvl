@@ -32,6 +32,8 @@
                     <xs:attribute name="font" type="xs:string"/>
                     <xs:attribute name="color" type="colorType"/>
                     <xs:attribute name="alignment" type="alignmentType" />
+                    <xs:attribute name="wrapping" type="xs:boolean"/>
+                    <xs:attribute name="lineHeight" type="xs:nonNegativeInteger"/>
                 </xs:extension>
             </xs:complexContent>
         </xs:complexType>

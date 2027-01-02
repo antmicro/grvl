@@ -16,13 +16,19 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "helpers.h"
+
 #include <grvl/Font.h>
+#include <grvl/JSEngine.h>
+#include <grvl/Manager.h>
+#include <grvl/component/Label.h>
 #include <grvl/grvl.h>
 #include <grvl/render/SoftwareCompositor.h>
 
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 using namespace grvl;
@@ -31,6 +37,8 @@ namespace {
 
     /// Each character is one pixel in a cell of 10, and "AB" is 4 pixels tighter
     struct KernedFont : public Font {
+        KernedFont() { height = 6; }
+
         Glyph GetGlyph(uint32_t unicode) override
         {
             return Glyph { unicode == ' ' ? nullptr : &pixel, 1, 1, 0, 0, 10 };
@@ -142,4 +150,54 @@ TEST_CASE("Text has the alpha of its color", "[font]")
     {
         CHECK(DrawText<uint32_t>(font, "A", 0x00FF0000, Format::ARGB8888, 0xFF123456)[0] == 0xFF123456);
     }
+}
+
+TEST_CASE("Line height of a label", "[font][label]")
+{
+    gui_callbacks_t callbacks {};
+    grvl::grvl::Init(&callbacks);
+    test::InitializeManager(20, 100);
+    Manager& manager = Manager::GetInstance();
+
+    KernedFont font;
+    manager.AddFontToFontContainer("normal", &font);
+    REQUIRE(manager.BuildFromXMLString(R"XML(<doc>
+        <customView id="home">
+            <label id="default" width="20" height="100" text="A&#10;A&#10;A" alignment="Left"/>
+            <label id="set" width="20" height="100" text="A&#10;A&#10;A" alignment="Left" lineHeight="20"/>
+        </customView></doc>)XML")
+            != -1);
+    manager.InitializationFinished();
+    manager.SetActiveScreen("home", 0);
+
+    const auto baselines = [&](const char* id) {
+        auto* label = dynamic_cast<Label*>(manager.FindElementInTheActiveScreenById(id));
+        REQUIRE(label != nullptr);
+
+        std::array<uint32_t, 20 * 100> pixels {};
+        auto* buffer = reinterpret_cast<uint8_t*>(pixels.data());
+        SoftwareCompositor compositor { 20, 100, Format::ARGB8888, { buffer, buffer } };
+        label->Redraw(compositor.GetFramebufferPainter(), 0, 0);
+
+        std::vector<int> rows;
+        for(int y = 0; y < 100; y++) {
+            if(pixels[y * 20 + 3] != 0) {
+                rows.push_back(y);
+            }
+        }
+        return rows;
+    };
+
+    // in the middle, and by default twice the height of the font apart
+    CHECK(baselines("default") == std::vector<int> { 41, 53, 65 });
+    CHECK(baselines("set") == std::vector<int> { 33, 53, 73 });
+
+    std::string result;
+    std::string error;
+    REQUIRE(JSEngine::EvaluateExpression("GetElementById('set').lineHeight + ' ' + (GetElementById('set').lineHeight = 10)", result, error));
+    CHECK(result == "20 10");
+    CHECK(baselines("set") == std::vector<int> { 43, 53, 63 });
+
+    REQUIRE(JSEngine::EvaluateExpression("GetElementById('set').lineHeight = 0", result, error));
+    CHECK(baselines("set") == baselines("default"));
 }

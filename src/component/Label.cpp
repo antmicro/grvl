@@ -57,6 +57,12 @@ namespace grvl {
         InvalidateState();
     }
 
+    void Label::SetLineHeight(int32_t lineHeight)
+    {
+        LineHeight = std::max(0, lineHeight);
+        InvalidateState();
+    }
+
     HorizontalAlignment Label::GetMode()
     {
         return TextHorizontalAlignment;
@@ -74,6 +80,7 @@ namespace grvl {
         result->SetTextFont(man.GetFontPointer(xml.Attribute("font").ElseStyle().GetOr("normal")));
         result->SetHorizontalAlignment(xml.Attribute("alignment").ElseStyle().ParseEnum(HORIZONTAL_ALIGNMENT_ENUM).GetOr(HorizontalAlignment::Center));
         result->SetWrapping(xml.Attribute("wrapping").ElseStyle().Parse<bool>().GetOr(false));
+        result->SetLineHeight(xml.Attribute("lineHeight").ElseStyle().Parse<int32_t>().GetOr(0));
 
         return result;
     }
@@ -112,10 +119,9 @@ namespace grvl {
         if(TextFont) {
             std::vector<std::string> lines = SplitIntoLines(Text);
 
-            const int32_t lineHeight = TextFont->GetFontHeight();
-            const int32_t lineGap = lineHeight;
-            const int32_t lineSpacing = lineHeight + lineGap;
-            int32_t beginY = (Height + lineHeight - (static_cast<int32_t>(lines.size()) - 1) * lineSpacing) / 2;
+            const int32_t fontHeight = TextFont->GetFontHeight();
+            const int32_t lineSpacing = LineHeight > 0 ? LineHeight : 2 * fontHeight;
+            int32_t beginY = (Height + fontHeight - (static_cast<int32_t>(lines.size()) - 1) * lineSpacing) / 2;
 
             for(const std::string& line : lines) {
                 const int32_t textWidth = TextFont->GetWidth(line.c_str());
@@ -191,6 +197,7 @@ namespace grvl {
         jsObjectBuilder.AddProperty("textColor", Label::JSGetTextColorWrapper, Label::JSSetTextColorWrapper);
         jsObjectBuilder.AddProperty("textWidth", Label::JSGetTextWidthWrapper);
         jsObjectBuilder.AddProperty("wrapping", Label::JSGetWrappingWrapper, Label::JSSetWrappingWrapper);
+        jsObjectBuilder.AddProperty("lineHeight", Label::JSGetLineHeightWrapper, Label::JSSetLineHeightWrapper);
     }
 
     std::vector<std::string> Label::SplitIntoLines(std::string_view text) const
