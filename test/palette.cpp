@@ -149,6 +149,7 @@ TEST_CASE_METHOD(PaletteFixture, "Every component with colors of its own follows
 {
     Show(R"XML(<customView id="home">
         <label id="label" textColor="@one"/>
+        <clock id="clock" foregroundColor="@one"/>
         <CircleProgressBar id="circle" startColor="@one" endColor="@two"/>
         <ProgressBar id="progress" progressBarColor="@one"/>
         <SwitchButton id="switch" switchOnBackgroundColor="@one" switchOnTextColor="@two"/>
@@ -157,6 +158,7 @@ TEST_CASE_METHOD(PaletteFixture, "Every component with colors of its own follows
 
     manager.SetPalette("dark");
     REQUIRE(Get<Label>("label")->GetTextColor() == 0xFF000011);
+    REQUIRE(Get<Clock>("clock")->GetTextColor() == 0xFF000011);
     REQUIRE(Get<CircleProgressBar>("circle")->GetStartColor() == 0xFF000011);
     REQUIRE(Get<CircleProgressBar>("circle")->GetEndColor() == 0xFF000012);
     REQUIRE(Get<ProgressBar>("progress")->GetForegroundColor() == 0xFF000011);

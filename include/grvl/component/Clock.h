@@ -96,6 +96,9 @@ namespace grvl {
         static const int bufferSize = 80;
 
         void UpdateTime();
+
+    protected:
+        void CollectColorProperties(std::vector<ColorProperty>& properties) const override;
     };
 
 } /* namespace grvl */

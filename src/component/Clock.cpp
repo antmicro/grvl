@@ -90,6 +90,17 @@ namespace grvl {
         jsObjectBuilder.AttachMemberFunction("Stop", Clock::JSStopWrapper);
     }
 
+    void Clock::CollectColorProperties(std::vector<ColorProperty>& properties) const
+    {
+        Label::CollectColorProperties(properties);
+        // see BuildFromXML()
+        for(ColorProperty& property : properties) {
+            if(std::string_view { property.name } == "textColor") {
+                property.fallback = "foregroundColor";
+            }
+        }
+    }
+
     void Clock::UpdateTime()
     {
         if(isRunning) {
