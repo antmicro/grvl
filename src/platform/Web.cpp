@@ -35,12 +35,16 @@
 #define GRVL_EXPORT(name) extern "C" __attribute__((export_name(#name)))
 
 extern "C" {
-GRVL_IMPORT(log) void HostLog(int level, const char* message);
-GRVL_IMPORT(loadImage) void HostLoadImage(const char* name);
+GRVL_IMPORT(log)
+void HostLog(int level, const char* message);
+GRVL_IMPORT(loadImage)
+void HostLoadImage(const char* name);
 /// @return Result of the function as JSON, allocated with malloc().
-GRVL_IMPORT(call) char* HostCall(const char* function, const char* arguments);
+GRVL_IMPORT(call)
+char* HostCall(const char* function, const char* arguments);
 /// @return Offset of the local time from UTC in seconds, at the given time.
-GRVL_IMPORT(timezone) int32_t HostTimezone(double time);
+GRVL_IMPORT(timezone)
+int32_t HostTimezone(double time);
 }
 
 // WASI has no time zones, so its C library always gives UTC. These replace its functions.
@@ -175,7 +179,8 @@ namespace grvl {
 
 using namespace grvl;
 
-GRVL_EXPORT(init) void WebInit(int width, int height)
+GRVL_EXPORT(init)
+void WebInit(int width, int height)
 {
     app = new WebApp(width, height);
     Application::Init(app);
@@ -185,7 +190,8 @@ GRVL_EXPORT(init) void WebInit(int width, int height)
 }
 
 /// @param size In pixels of the ascent and descent, or of the em if it is negative.
-GRVL_EXPORT(addFont) void WebAddFont(const char* name, const char* path, float size, float contrast, float gamma)
+GRVL_EXPORT(addFont)
+void WebAddFont(const char* name, const char* path, float size, float contrast, float gamma)
 {
     Font* font;
     if(File(path).HasExtension(".gbf")) {
@@ -205,13 +211,15 @@ GRVL_EXPORT(addFont) void WebAddFont(const char* name, const char* path, float s
     Manager::GetInstance().AddFontToFontContainer(name, font);
 }
 
-GRVL_EXPORT(addImage) void WebAddImage(const char* name, const char* path)
+GRVL_EXPORT(addImage)
+void WebAddImage(const char* name, const char* path)
 {
     Manager::GetInstance().AddImageContentToContainer(name, new ImageContent(path, Format::ARGB8888));
     Manager::GetInstance().ScheduleRedraw();
 }
 
-GRVL_EXPORT(build) int32_t WebBuild(const char* path)
+GRVL_EXPORT(build)
+int32_t WebBuild(const char* path)
 {
     Manager& manager = Manager::GetInstance();
     const int32_t result = manager.BuildFromXML(path);
@@ -224,7 +232,8 @@ GRVL_EXPORT(build) int32_t WebBuild(const char* path)
 
 /// Runs an iteration of the main loop.
 /// @return See WebApp::GetChangedRows().
-GRVL_EXPORT(frame) uint32_t WebFrame()
+GRVL_EXPORT(frame)
+uint32_t WebFrame()
 {
     app->Poll();
     app->Render();
@@ -232,53 +241,62 @@ GRVL_EXPORT(frame) uint32_t WebFrame()
     return app->GetChangedRows();
 }
 
-GRVL_EXPORT(pixels) const uint32_t* WebPixels()
+GRVL_EXPORT(pixels)
+const uint32_t* WebPixels()
 {
     return app->GetPixels();
 }
 
-GRVL_EXPORT(touch) void WebTouch(bool pressed, int32_t x, int32_t y)
+GRVL_EXPORT(touch)
+void WebTouch(bool pressed, int32_t x, int32_t y)
 {
     app->Touch(pressed, x, y);
 }
 
-GRVL_EXPORT(pointerMove) void WebPointerMove(int32_t x, int32_t y)
+GRVL_EXPORT(pointerMove)
+void WebPointerMove(int32_t x, int32_t y)
 {
     Manager::GetInstance().ProcessPointerMotion(x, y);
 }
 
-GRVL_EXPORT(pointerLeave) void WebPointerLeave()
+GRVL_EXPORT(pointerLeave)
+void WebPointerLeave()
 {
     Manager::GetInstance().ProcessPointerLeave();
 }
 
-GRVL_EXPORT(pointerButton) void WebPointerButton(bool right, bool pressed, int32_t x, int32_t y)
+GRVL_EXPORT(pointerButton)
+void WebPointerButton(bool right, bool pressed, int32_t x, int32_t y)
 {
     Manager::GetInstance().ProcessPointerButton(right ? PointerButton::Right : PointerButton::Middle, pressed, x, y);
 }
 
-GRVL_EXPORT(wheel) void WebWheel(float deltaX, float deltaY, int32_t x, int32_t y)
+GRVL_EXPORT(wheel)
+void WebWheel(float deltaX, float deltaY, int32_t x, int32_t y)
 {
     Manager::GetInstance().ProcessPointerWheel(deltaX, deltaY, x, y);
 }
 
 /// @param code SDL key symbol, so that a <keypadMapping> for LinuxDesktop works here too.
 /// @param id Name of the key, if no <keypadMapping> has another one.
-GRVL_EXPORT(key) void WebKey(bool pressed, uint32_t code, const char* id)
+GRVL_EXPORT(key)
+void WebKey(bool pressed, uint32_t code, const char* id)
 {
     Manager& manager = Manager::GetInstance();
     manager.AddDefaultKeyMappingToContainer(code, id, Manager::DefaultKeyRepeat);
     manager.ProcessKeyInput(pressed, code, static_cast<uint16_t>(code));
 }
 
-GRVL_EXPORT(text) void WebText(const char* text)
+GRVL_EXPORT(text)
+void WebText(const char* text)
 {
     Manager::GetInstance().ProcessTextInput(text);
 }
 
 /// Evaluates an expression with the JavaScript engine of grvl.
 /// @return "=" and the result, or "!" and an error. Valid until the next call.
-GRVL_EXPORT(evaluate) const char* WebEvaluate(const char* expression)
+GRVL_EXPORT(evaluate)
+const char* WebEvaluate(const char* expression)
 {
     static std::string output;
     std::string result;
@@ -289,7 +307,8 @@ GRVL_EXPORT(evaluate) const char* WebEvaluate(const char* expression)
     return output.c_str();
 }
 
-GRVL_EXPORT(overlay) void WebOverlay(int level)
+GRVL_EXPORT(overlay)
+void WebOverlay(int level)
 {
     Manager::GetInstance().perf.overlay = static_cast<Performance::Overlay>(level);
     Manager::GetInstance().ScheduleRedraw();
