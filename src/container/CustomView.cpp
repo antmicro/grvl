@@ -178,20 +178,36 @@ namespace grvl {
         if(tp.GetState() == Touch::Pressed) { // init state, find child
             touchActive = false;
             childDropped = false;
+            TouchActivatedTimestamp = 0;
+            longTouchActive = false;
 
             bool ownCheck = IsTouchPointInObject(tp.GetCurrentX() - ParentX, tp.GetCurrentY() - ParentY);
 
             if(ownCheck) { // Container selected
                 touchActive = true;
+                bool takenByChild = false;
                 for(int32_t i = Elements.size() - 1; i >= 0; i--) {
                     Touch::TouchResponse touch = Elements[i]->ProcessTouch(tp, ParentX + X, ParentY + Y, modificator); // Trigger onPress
                     if(Touch::TouchHandled == touch || Touch::LongTouchHandled == touch) {
                         lastActiveChild = Elements[i];
+                        takenByChild = true;
                         break;
                     }
                 }
+                if(!takenByChild && onLongPress.IsSet()) {
+                    TouchActivatedTimestamp = grvl::Callbacks()->get_timestamp();
+                }
             } else {
                 return Touch::TouchNotApplicable;
+            }
+        } else if(tp.GetState() == Touch::Released) {
+            TouchActivatedTimestamp = 0;
+            longTouchActive = false;
+        } else if(!longTouchActive) {
+            // It is a slide and not a long press
+            static constexpr auto longPressDistance = 10;
+            if(abs(tp.GetDeltaX()) > longPressDistance || abs(tp.GetDeltaY()) > longPressDistance) {
+                TouchActivatedTimestamp = 0;
             }
         }
         static constexpr auto longPressDelay = 1000;
