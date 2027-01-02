@@ -174,6 +174,10 @@ namespace grvl {
         void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
         void Redraw(Painter& rasterizer, int32_t x, int32_t y) override;
 
+        void PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder) override;
+        GENERATE_DUK_FLOAT_GETTER(Slider, Value, GetValue)
+        GENERATE_DUK_FLOAT_SETTER(Slider, Value, SetValue)
+
     protected:
         uint32_t BarColor { COLOR_ARGB8888_LIGHTGRAY };
         uint32_t ActiveBarColor { COLOR_ARGB8888_GRAY };

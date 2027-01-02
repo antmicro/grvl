@@ -428,3 +428,13 @@ TEST_CASE_METHOD(PointerFixture, "Footer gets touches and pointer events", "[poi
     manager.ProcessTouchPoint(false, 20, 70);
     REQUIRE(Log() == "above:click ");
 }
+
+TEST_CASE_METHOD(PointerFixture, "JavaScript reads and sets the value of a slider", "[slider]")
+{
+    Show(R"XML(<customView id="home"><slider id="volume" x="0" y="0" width="100" height="20" minValue="10" maxValue="50"/></customView>)XML");
+
+    REQUIRE(Evaluate("GetElementById('volume').value") == "10");
+    REQUIRE(Evaluate("GetElementById('volume').value = 30, GetElementById('volume').value") == "30");
+    // out of the range
+    REQUIRE(Evaluate("GetElementById('volume').value = 60, GetElementById('volume').value") == "30");
+}

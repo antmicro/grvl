@@ -128,6 +128,7 @@ will print `caller`'s ID. There are other common properties such as:
 - `x`, `y`, `width` and `height` for position and size dimensions respectively
 - `foregroundColor` and `backgroundColor` for component's foreground and background color
 - `visibility` which determines if a component is visible
+- `value` for the value of a `Slider`. A value out of its range is ignored
 - `interactive` which determines if a component gets touches and pointer events, or lets them through to what is below it.
 
 Labels and buttons, and the components made from them such as `TextInput` and `ListItem`, also have `text` and `font`, the name of a font. Buttons have `icoFont` too:

@@ -645,6 +645,12 @@ namespace grvl {
         return KeepBoundaries;
     }
 
+    void Slider::PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder)
+    {
+        Component::PopulateJavaScriptObject(jsObjectBuilder);
+        jsObjectBuilder.AddProperty("value", Slider::JSGetValueWrapper, Slider::JSSetValueWrapper);
+    }
+
     void Slider::InvalidateState()
     {
         Component::InvalidateState();
