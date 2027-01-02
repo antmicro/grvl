@@ -133,7 +133,7 @@ namespace grvl {
         if(primaryKeyValue && ButtonFont != 0) {
             uint16_t TextSize = ButtonFont->GetWidth(primaryKeyValue);
             uint16_t BeginX = (RenderWidth / 2) - (TextSize / 2);
-            float TempButtonHeightMultiplier = secondaryKeyValue ? 0.66 : 0.5;
+            float TempButtonHeightMultiplier = secondaryText.empty() ? 0.5 : 0.66;
             uint16_t BeginY = RenderHeight * TempButtonHeightMultiplier + (ButtonFont->GetFontHeight() / 2) + TextTopOffset;
 
             painter.DisplayBoundedAntialiasedString(
