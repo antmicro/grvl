@@ -753,7 +753,7 @@ The current version of grvl only implements parsing, the stylesheet is not appli
 
 ### keypadMapping
 
-SDL (LinuxDesktop) and LinuxNative install default keyboard mappings during
+SDL (LinuxDesktop), LinuxNative and the [web backend](web.md) install default keyboard mappings during
 application setup, before XML is loaded. Standard keys therefore need only an
 action declaration inside a view, for example:
 
@@ -778,7 +778,7 @@ Default IDs are identical across these backends:
 * `mute`, `volumeup`, `volumedown`, `playpause`, `stop`, `nexttrack`, `previoustrack`
 
 Letter and punctuation IDs follow SDL key symbols on desktop and physical evdev
-keys (US key names) on LinuxNative. Other platforms and applications that
+keys (US key names) on LinuxNative. The web backend uses the SDL key symbols. Other platforms and applications that
 initialize `Manager` directly must provide their own mappings.
 
 #### Numeric keypad behavior (LinuxDesktop and LinuxNative)

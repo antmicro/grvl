@@ -71,6 +71,11 @@ if(GRVL_LINUX_DESKTOP)
   message(STATUS "GRVL Desktop Linux support ENABLED")
 endif()
 
+if(GRVL_WEB)
+  list(APPEND sources "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/WebBlitter.cpp")
+  message(STATUS "GRVL Web support ENABLED")
+endif()
+
 if(GRVL_ZEPHYR)
   list(APPEND sources "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/ZephyrApp.cpp")
   list(APPEND sources "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/Dma2d.cpp")
@@ -104,6 +109,10 @@ if(GRVL_ZEPHYR)
   target_compile_definitions(grvl PUBLIC GRVL_ZEPHYR_SUPPORT)
 endif()
 
+if(GRVL_WEB)
+  target_compile_definitions(grvl PRIVATE CONFIG_GRVL_ENABLE_DEFAULT_BLITTER=0)
+endif()
+
 if(NOT GRVL_ZEPHYR)
   target_compile_options(grvl PRIVATE -Werror)
 endif()
@@ -129,7 +138,9 @@ target_link_libraries(
          $<$<BOOL:${GRVL_LINUX_NATIVE}>:PkgConfig::XCB>
 )
 
-if (NOT GRVL_ZEPHYR)
+if(GRVL_WEB)
+  add_subdirectory(web)
+elseif(NOT GRVL_ZEPHYR)
   add_executable(gbf EXCLUDE_FROM_ALL ${gbf_sources})
 
   target_link_libraries(gbf PRIVATE grvl)

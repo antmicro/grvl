@@ -15,7 +15,7 @@ Copyright (c) 2015 - 2027 [Antmicro](https://www.antmicro.com)
 
 Graphics Rendering Visual Library (grvl) is an open source library for creating rich, modern, animated graphical user interfaces, developed for use on constrained devices like MCUs.
 
-Grvl is designed to be portable, currently supporting standalone [Simple DirectMedia Layer](https://github.com/libsdl-org/SDL) (SDL) based applications and [Zephyr RTOS](https://zephyrproject.org/).
+Grvl is designed to be portable, currently supporting standalone [Simple DirectMedia Layer](https://github.com/libsdl-org/SDL) (SDL) based applications, [Zephyr RTOS](https://zephyrproject.org/) and web browsers.
 
 With its collection of built-in widgets, XML-based config and support for reconfiguration in runtime, grvl was created with ease of use for both designers and developers in mind.
 
@@ -52,6 +52,27 @@ add_subdirectory(<grvl_path>)
     ...
 target_link_libraries(app PRIVATE grvl)
 ```
+
+### Web
+
+Build with [wasi-sdk](https://github.com/WebAssembly/wasi-sdk/releases):
+
+```sh
+cmake -B build-web -DGRVL_WEB=ON -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=<wasi-sdk>/share/cmake/wasi-sdk-p1.cmake
+cmake --build build-web
+```
+
+Then make a page next to `grvl.js` and `grvl.wasm` from `build-web/web`:
+
+```html
+<canvas id="screen" width="800" height="480"></canvas>
+<script src="grvl.js"></script>
+<script>
+    grvl.run({ canvas: "#screen", src: "gui.xml", fonts: { normal: { src: "fonts/Roboto.ttf", size: 20 } } });
+</script>
+```
+
+See [the documentation](docs/src/web.md) for the rest of its JavaScript API.
 
 ## Sample
 

@@ -6,6 +6,7 @@
 introduction
 quickstart
 examples
+web
 
 api-reference
 xml-reference

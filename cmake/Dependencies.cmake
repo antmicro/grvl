@@ -71,6 +71,11 @@ add_library(libstb INTERFACE)
 target_include_directories(libstb INTERFACE "${stb_SOURCE_DIR}")
 
 # Zlib
+if(GRVL_WEB)
+  # zlib-ng takes unknown architectures for x86
+  set(WITH_OPTIM OFF CACHE BOOL "" FORCE)
+endif()
+
 CPMAddPackage(
   NAME ZLIB
   VERSION 2.0.6
@@ -119,4 +124,9 @@ if(NOT GRVL_ZEPHYR)
 
   target_sources(duktape PRIVATE "${duktape_sources}")
   target_include_directories(duktape PUBLIC "${duktape_SOURCE_DIR}/src")
+
+  if(GRVL_WEB)
+    # The largest part of the .wasm file, 40% smaller than with -O3
+    target_compile_options(duktape PRIVATE -Os)
+  endif()
 endif()

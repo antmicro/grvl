@@ -19,6 +19,10 @@ add_subdirectory(GRVL_SOURCE_DIR)
 target_link_libraries(app PRIVATE grvl)
 ```
 
+### Web
+
+The web backend needs no application, see [Web](web.md).
+
 ## Minimal example
 
 ```cpp

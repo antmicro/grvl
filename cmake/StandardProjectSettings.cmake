@@ -6,6 +6,8 @@ option(GRVL_ZEPHYR "Enable ZephyrRTOS support" OFF)
 option(GRVL_LINUX_NATIVE "Enable Native Linux support" OFF)
 option(GRVL_LINUX_DESKTOP "Enable X11/Wayland Linux Desktop support" OFF)
 
+option(GRVL_WEB "Build grvl for web browsers, needs the toolchain file of wasi-sdk" OFF)
+
 option(BUILD_DOCS "Build documentation" OFF)
 option(USE_SYSTEM_LIBRARIES "Use system provided libraries" OFF)
 
@@ -26,6 +28,16 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES AND NOT GRVL_ZEPHYR)
              "RelWithDebInfo")
 endif()
 
+if(GRVL_WEB)
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "WASI")
+    message(FATAL_ERROR "GRVL_WEB needs -DCMAKE_TOOLCHAIN_FILE=<wasi-sdk>/share/cmake/wasi-sdk-p1.cmake")
+  endif()
+
+  # For the dependencies too: Duktape uses setjmp()
+  add_compile_options(-msimd128 "SHELL:-mllvm -wasm-enable-sjlj"
+                      $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>)
+endif()
+
 # Auto-create a .gitignore in the specified "build" directory.
 if(NOT PROJECT_SOURCE_DIR STREQUAL PROJECT_BINARY_DIR)
   file(
@@ -42,7 +54,8 @@ add_library(grvl_options INTERFACE)
 
 if(NOT GRVL_ZEPHYR)
   if(CMAKE_CXX_COMPILER_ID MATCHES ".*Clang")
-    target_compile_options(grvl_options INTERFACE -fcolor-diagnostics)
+    target_compile_options(grvl_options INTERFACE -fcolor-diagnostics
+                                                 -Wno-inconsistent-missing-override)
   elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     target_compile_options(grvl_options INTERFACE -fdiagnostics-color=always)
   endif()
