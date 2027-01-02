@@ -26,6 +26,7 @@
 #include <grvl/Touch.h>
 #include <grvl/Transition.h>
 #include <grvl/impl/Element.h>
+#include <grvl/impl/Shadow.h>
 
 #include <duktape.h>
 
@@ -213,6 +214,20 @@ namespace grvl {
         virtual void SetBorderArcRadius(uint32_t radius);
         uint32_t GetBorderArcRadius() const { return BorderArcRadius; }
 
+        /// Sets how high the component is above what is under it, which gives it a shadow, 0 for none and at
+        /// most 100. Material Design uses 1 for a card and 3 to 5 for menus and dialogs.
+        ///
+        /// @remark
+        /// The shadow has the corners of the border (borderType "box" and borderArcRadius), and is around the
+        /// component: a container clips that of its children to its own area. It gets no touches, and is not a
+        /// part of the size.
+        void SetElevation(int32_t elevation);
+        int32_t GetElevation() const { return shadow ? shadow->elevation : 0; }
+
+        /// Sets the color of the shadow in ARGB8888 format, black by default.
+        void SetShadowColor(uint32_t color);
+        uint32_t GetShadowColor() const { return shadow ? shadow->color : COLOR_ARGB8888_BLACK; }
+
         /// Sets component's background color when pressed.
         ///
         /// @param color Desired color in ARGB8888 format.
@@ -304,8 +319,8 @@ namespace grvl {
         ///
         /// @remark
         /// A component that is not opaque is drawn into a layer as big as the
-        /// component, blended with what is under it, anything it draws outside
-        /// of its area is clipped. A transparent component is not drawn at
+        /// component and its shadow, blended with what is under it, anything it
+        /// draws outside of that is clipped. A transparent component is not drawn at
         /// all, but it is still visible: it gets touch input, set its
         /// visibility to hide it.
         void SetOpacity(float opacity);
@@ -377,6 +392,12 @@ namespace grvl {
         GENERATE_DUK_UNSIGNED_INT_GETTER(Component, ActiveBorderColor, GetActiveBorderColor)
         GENERATE_DUK_COLOR_SETTER(Component, ActiveBorderColor, SetActiveBorderColor)
 
+        GENERATE_DUK_INT_GETTER(Component, Elevation, GetElevation)
+        GENERATE_DUK_INT_SETTER(Component, Elevation, SetElevation)
+
+        GENERATE_DUK_UNSIGNED_INT_GETTER(Component, ShadowColor, GetShadowColor)
+        GENERATE_DUK_COLOR_SETTER(Component, ShadowColor, SetShadowColor)
+
         GENERATE_DUK_BOOLEAN_GETTER(Component, Visible, IsVisible)
         GENERATE_DUK_BOOLEAN_SETTER(Component, Visible, SetVisible)
 
@@ -441,6 +462,9 @@ namespace grvl {
 
         std::unordered_map<std::string, std::string> metadata;
 
+        /// Draws the shadow, before Draw(). Override it if Draw() draws the component at another position.
+        virtual void DrawShadow(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY);
+
         virtual void DrawBorderIfNecessary(Painter& painter, int32_t StartX, int32_t StartY, int32_t BorderWidth, int32_t BorderHeight);
         /// @return Color DrawBorderIfNecessary() draws the border in, for the current state.
         virtual uint32_t GetBorderRenderColor() const;
@@ -499,7 +523,8 @@ namespace grvl {
         void CopyPointerEvents(const Component& other);
         void TriggerPointerEvent(PointerEventType type);
 
-        // Most components have none, so they only pay for a pointer
+        // Most components have none of these, so they only pay for a pointer
+        std::unique_ptr<Shadow> shadow {};
         std::unique_ptr<PointerEvents> pointerEvents {};
         std::unique_ptr<std::vector<ColorBinding>> colorBindings {};
         Container* parent { nullptr };

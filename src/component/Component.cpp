@@ -106,6 +106,7 @@ namespace grvl {
         , ActiveBorderColor { other.ActiveBorderColor }
         , BorderType { other.BorderType }
         , BorderArcRadius { other.BorderArcRadius }
+        , shadow { other.shadow ? std::make_unique<Shadow>(*other.shadow) : nullptr }
     {
         onPress.SetSenderPointer(this);
         onRelease.SetSenderPointer(this);
@@ -146,6 +147,7 @@ namespace grvl {
         ActiveBorderColor = other.ActiveBorderColor;
         BorderType = other.BorderType;
         BorderArcRadius = other.BorderArcRadius;
+        shadow = other.shadow ? std::make_unique<Shadow>(*other.shadow) : nullptr;
         TouchActivatedTimestamp = other.TouchActivatedTimestamp;
         longTouchActive = other.longTouchActive;
         onLongPress = other.onLongPress;
@@ -310,6 +312,30 @@ namespace grvl {
     void Component::SetBorderArcRadius(uint32_t radius)
     {
         BorderArcRadius = radius;
+        InvalidateState();
+    }
+
+    void Component::SetElevation(int32_t elevation)
+    {
+        if(!shadow) {
+            if(elevation <= 0) {
+                return;
+            }
+            shadow = std::make_unique<Shadow>();
+        }
+        shadow->elevation = std::clamp(elevation, 0, 100);
+        InvalidateState();
+    }
+
+    void Component::SetShadowColor(uint32_t color)
+    {
+        if(!shadow) {
+            if(color == COLOR_ARGB8888_BLACK) {
+                return;
+            }
+            shadow = std::make_unique<Shadow>();
+        }
+        shadow->color = color;
         InvalidateState();
     }
 
@@ -602,6 +628,7 @@ namespace grvl {
                               { "activeForegroundColor", "foregroundColor", CallSetter<Component, &Component::SetActiveForegroundColor> },
                               { "borderColor", "backgroundColor", CallSetter<Component, &Component::SetBorderColor> },
                               { "activeBorderColor", "activeBackgroundColor", CallSetter<Component, &Component::SetActiveBorderColor> },
+                              { "shadowColor", nullptr, CallSetter<Component, &Component::SetShadowColor> },
                           });
     }
 
@@ -783,6 +810,8 @@ namespace grvl {
 
         SetBorderColor(xml.Attribute("borderColor").ElseStyle().ParseColor().GetOr(GetBackgroundColor()));
         SetActiveBorderColor(xml.Attribute("activeBorderColor").ElseStyle().ParseColor().GetOr(GetActiveBackgroundColor()));
+        SetShadowColor(xml.Attribute("shadowColor").ElseStyle().ParseColor().GetOr(COLOR_ARGB8888_BLACK));
+        SetElevation(xml.Attribute("elevation").ElseStyle().Parse<int32_t>().GetOr(0));
         BindColorsFromXML(xml);
         SetBorderType(xml.Attribute("borderType").ElseStyle().ParseEnum(BORDER_TYPE_BITS_ENUM).GetOr(BorderTypeBits::NONE));
         SetBorderArcRadius(xml.Attribute("borderArcRadius").ElseStyle().Parse<uint32_t>().GetOr(0));
@@ -846,6 +875,8 @@ namespace grvl {
         jsObjectBuilder.AddProperty("activeBackgroundColor", Component::JSGetActiveBackgroundColorWrapper, Component::JSSetActiveBackgroundColorWrapper);
         jsObjectBuilder.AddProperty("borderColor", Component::JSGetBorderColorWrapper, Component::JSSetBorderColorWrapper);
         jsObjectBuilder.AddProperty("activeBorderColor", Component::JSGetActiveBorderColorWrapper, Component::JSSetActiveBorderColorWrapper);
+        jsObjectBuilder.AddProperty("elevation", Component::JSGetElevationWrapper, Component::JSSetElevationWrapper);
+        jsObjectBuilder.AddProperty("shadowColor", Component::JSGetShadowColorWrapper, Component::JSSetShadowColorWrapper);
         jsObjectBuilder.AddProperty("visibility", Component::JSGetVisibleWrapper, Component::JSSetVisibleWrapper);
         jsObjectBuilder.AddProperty("interactive", Component::JSGetInteractiveWrapper, Component::JSSetInteractiveWrapper);
         jsObjectBuilder.AddProperty("opacity", Component::JSGetOpacityWrapper, Component::JSSetOpacityWrapper);
@@ -897,6 +928,7 @@ namespace grvl {
 
         const float currentOpacity = GetOpacity();
         if(currentOpacity >= 1.0f) {
+            DrawShadow(compositor, ParentRenderX, ParentRenderY);
             Draw(compositor, ParentRenderX, ParentRenderY);
             return;
         }
@@ -906,9 +938,19 @@ namespace grvl {
 
         const int32_t x = ParentRenderX + X;
         const int32_t y = ParentRenderY + Y;
-        compositor.EnqueueOpacityLayer({ x, y, x + Width, y + Height });
+        const int32_t reach = shadow ? shadow->GetReach() : 0;
+        compositor.EnqueueOpacityLayer({ x - reach, y - reach, x + Width + reach, y + Height + reach });
+        DrawShadow(compositor, ParentRenderX, ParentRenderY);
         Draw(compositor, ParentRenderX, ParentRenderY);
         compositor.EnqueueOpacityLayerEnd(currentOpacity);
+    }
+
+    void Component::DrawShadow(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
+    {
+        if(shadow) {
+            const int32_t radius = BorderType == BorderTypeBits::BOX ? BorderArcRadius : 0;
+            shadow->Draw(compositor, ParentRenderX + X, ParentRenderY + Y, Width, Height, radius);
+        }
     }
 
     // JS: FadeIn(milliseconds[, onEnd][, delay]), FadeOut(milliseconds[,

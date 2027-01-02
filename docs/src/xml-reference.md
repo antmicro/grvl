@@ -126,6 +126,8 @@ Each component has the following attributes:
 * activeBorderColor
 * borderType (one of: none, box, top, right, bottom, left)
 * borderArcRadius
+* elevation - how high the component is above what is under it, which gives it a shadow. Defaults to 0, for none. Material Design uses 1 for a card and 3 to 5 for menus and dialogs. The shadow is around the component and follows its `borderArcRadius` (with `borderType="box"`), a container clips that of its children to its own area.
+* shadowColor - defaults to black
 * opacity - opacity of the component and its children, ranging from 0.0 (fully transparent) to 1.0 (fully opaque). Defaults to 1.0. Setting opacity to 0.0 does not remove component or disable input handling.
 * onClick (callback)
 * onPress (callback)

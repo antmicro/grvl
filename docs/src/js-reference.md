@@ -168,6 +168,10 @@ component.SendToBack()   // below them
 
 Touches follow the same order. This is for containers that place their children by `x` and `y`, such as `Division` and `customView`.
 
+### Shadows
+
+Every component has the readable and writable properties `elevation` (0 for no shadow) and `shadowColor`, as in [XML](xml-reference.md#generic-componentcontainer-attributes).
+
 ### Component opacity and fade animations
 
 Every component exposes a readable and writable `opacity` property ranging from `0.0` (fully transparent) to `1.0` (fully opaque).

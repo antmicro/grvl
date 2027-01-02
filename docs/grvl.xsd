@@ -415,6 +415,8 @@
         <xs:attribute name="borderType" type="xs:string" />
         <xs:attribute name="borderColor" type="colorType" />
         <xs:attribute name="borderArcRadius" type="xs:float" />
+        <xs:attribute name="elevation" type="xs:nonNegativeInteger" />
+        <xs:attribute name="shadowColor" type="colorType" />
         <xs:attribute name="opacity" type="xs:float" />
     </xs:complexType>
 
