@@ -695,7 +695,7 @@ namespace grvl {
         }
 
         if(Xpos + Length >= CurrentDrawingBoundsEndX()) {
-            Length = CurrentDrawingBoundsEndX() - Xpos - 1;
+            Length = CurrentDrawingBoundsEndX() - Xpos;
         }
 
         if(Xpos < CurrentDrawingBoundsStartX()) {
@@ -787,7 +787,7 @@ namespace grvl {
         }
 
         if(Ypos + Length >= CurrentDrawingBoundsEndY()) {
-            Length = CurrentDrawingBoundsEndY() - Ypos - 1;
+            Length = CurrentDrawingBoundsEndY() - Ypos;
         }
 
         if(Ypos < CurrentDrawingBoundsStartY()) {
@@ -864,6 +864,25 @@ namespace grvl {
             ax = ptr + bytes * ((GetXSize() - Xpos - Width) * (GetYSize()) + Ypos);
             /* Fill the rectangle */
             DmaFill(ax, Height, Width, (GetYSize() - Height), text_color, pixel_format);
+        }
+    }
+
+    void SoftwareRasterizer::BlendRectangle(int32_t x, int32_t y, int32_t width, int32_t height, uint32_t color) const
+    {
+        if(IsColorOpaque(color)) {
+            FillRectangle(x, y, width, height, color);
+            return;
+        }
+        if(IsColorTransparent(color)) {
+            return;
+        }
+
+        const int32_t endX = std::min<int32_t>(x + width, CurrentDrawingBoundsEndX());
+        const int32_t endY = std::min<int32_t>(y + height, CurrentDrawingBoundsEndY());
+        for(int32_t row = std::max<int32_t>(y, CurrentDrawingBoundsStartY()); row < endY; ++row) {
+            for(int32_t column = std::max<int32_t>(x, CurrentDrawingBoundsStartX()); column < endX; ++column) {
+                BlendPixel(column, row, color);
+            }
         }
     }
 

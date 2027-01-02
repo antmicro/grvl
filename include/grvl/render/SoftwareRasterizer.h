@@ -40,6 +40,7 @@ namespace grvl {
         void DrawGradientVLine(int16_t x1, int16_t y1, int16_t y2, uint32_t startingColor, uint32_t endingColor, float startingValue) const override;
         void DrawHLine(int32_t x, int32_t y, int32_t length, uint32_t color) const override;
         void FillRectangle(int32_t x, int32_t y, int32_t width, int32_t height, uint32_t color) const override;
+        void BlendRectangle(int32_t x, int32_t y, int32_t width, int32_t height, uint32_t color) const override;
 
         void SwapBuffers() override;
         std::string GetDebugString() const override;

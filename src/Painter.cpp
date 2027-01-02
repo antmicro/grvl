@@ -21,6 +21,7 @@
 #include <grvl/Painter.h>
 #include <grvl/component/Image.h>
 #include <grvl/container/AbstractView.h>
+#include <grvl/impl/RoundRect.h>
 
 #include <cassert>
 #include <cmath>
@@ -145,9 +146,27 @@ namespace grvl {
         DrawGlyph(glyph, srcX, srcY, clipLeft, clipTop, clippedWidth, clippedHeight, color);
     }
 
+    void Painter::BlendRectangle(int32_t x, int32_t y, int32_t width, int32_t height, uint32_t color) const
+    {
+        FillRectangle(x, y, width, height, color);
+    }
+
     void Painter::DrawRectangle(int32_t x, int32_t y, int32_t width, int32_t height, uint32_t color) const
     {
-        if(IsColorTransparent(color)) {
+        if(IsColorTransparent(color) || width <= 0 || height <= 0) {
+            return;
+        }
+
+        if(!IsColorOpaque(color)) {
+            // each pixel once, or the corners would be darker
+            BlendRectangle(x, y, width, 1, color);
+            if(height > 1) {
+                BlendRectangle(x, y + height - 1, width, 1, color);
+            }
+            BlendRectangle(x, y + 1, 1, height - 2, color);
+            if(width > 1) {
+                BlendRectangle(x + width - 1, y + 1, 1, height - 2, color);
+            }
             return;
         }
 
@@ -215,6 +234,15 @@ namespace grvl {
             return;
         }
 
+        if(IsColorTransparent(color)) {
+            return;
+        }
+
+        if(!IsColorOpaque(color)) {
+            BlendRoundRectangle(x, y, width, height, color, radius);
+            return;
+        }
+
         float DoubleBorderArcRadius = radius * 2;
 
         DrawHLine(x + radius, y, width - DoubleBorderArcRadius, color);
@@ -226,6 +254,28 @@ namespace grvl {
         DrawArc(x + width - DoubleBorderArcRadius - 1, y + height - DoubleBorderArcRadius - 1, radius, 180.0f, 270.0f, color);
         DrawArc(x, y + height - DoubleBorderArcRadius - 1, radius, 270.0f, 360.0f, color);
         DrawArc(x, y, radius, 0.0f, 90.0f, color);
+    }
+
+    void Painter::BlendRoundRectangle(int32_t x, int32_t y, int32_t width, int32_t height, uint32_t color, float radius) const
+    {
+        const auto corner = static_cast<int32_t>(std::ceil(radius));
+        const int32_t right = std::max(width - corner, corner);
+        const int32_t bottom = std::max(height - corner, corner);
+
+        BlendRectangle(x + corner, y, right - corner, 1, color);
+        BlendRectangle(x + corner, y + height - 1, right - corner, 1, color);
+        BlendRectangle(x, y + corner, 1, bottom - corner, color);
+        BlendRectangle(x + width - 1, y + corner, 1, bottom - corner, color);
+
+        // The arcs of DrawArc() are made of pixels that overlap. Here each pixel is drawn once, by how much of it is
+        // in a line of one pixel along the edge.
+        const RoundRect shape { 0, 0, static_cast<float>(width), static_cast<float>(height), radius };
+        for(int32_t py = 0; py < height; py = py + 1 == corner ? bottom : py + 1) {
+            for(int32_t px = 0; px < width; px = px + 1 == corner ? right : px + 1) {
+                const float coverage = shape.Coverage(px, py) * std::clamp(shape.Distance(px, py) + 1.5f, 0.0f, 1.0f);
+                BlendRectangle(x + px, y + py, 1, 1, MultiplyAlpha(color, coverage));
+            }
+        }
     }
 
     void Painter::SetDisplaySize(int32_t w, int32_t h)

@@ -140,6 +140,10 @@ namespace grvl {
         /// Draw a solid-color rectangle
         virtual void FillRectangle(int32_t x, int32_t y, int32_t width, int32_t height, uint32_t color) const = 0;
 
+        /// Draw a rectangle over what is there. FillRectangle() and the lines replace it, so with them a translucent
+        /// color makes a hole in an opaque background.
+        virtual void BlendRectangle(int32_t x, int32_t y, int32_t width, int32_t height, uint32_t color) const;
+
         // Called at the end of frame, TODO rename to EndFrame()?
         virtual void SwapBuffers() = 0;
 
@@ -202,6 +206,7 @@ namespace grvl {
         bool is_rotated;
         bool nextFrameRequested { false };
 
+        void BlendRoundRectangle(int32_t x, int32_t y, int32_t width, int32_t height, uint32_t color, float radius) const;
         void DrawAntialiasedCharInBound(Font* font, int16_t x, int16_t y, int16_t ParentX, int16_t ParentY, int16_t ParentWidth, int16_t ParentHeight, uint32_t index, uint32_t color, uint32_t background = 0) const;
     };
 

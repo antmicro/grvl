@@ -1058,31 +1058,43 @@ namespace grvl {
 
     void Component::DrawBorderIfNecessary(Painter& painter, int32_t StartX, int32_t StartY, int32_t BorderWidth, int32_t BorderHeight)
     {
-        const uint32_t tempBorderColor = GetBorderRenderColor();
+        const uint32_t color = GetBorderRenderColor();
+
+        if(BorderType == BorderTypeBits::NONE || IsColorTransparent(color)) {
+            return;
+        }
+
+        // A border has the color of the background if it is given none. Over a translucent background that would be
+        // a darker line.
+        if(!IsColorOpaque(color)
+           && ((color == BorderColor && color == BackgroundColor)
+               || (color == ActiveBorderColor && color == ActiveBackgroundColor))) {
+            return;
+        }
 
         switch(BorderType) {
             case BorderTypeBits::BOX: {
                 if(BorderArcRadius > 0) {
-                    painter.DrawRoundRectangle(StartX, StartY, BorderWidth, BorderHeight, tempBorderColor, BorderArcRadius);
+                    painter.DrawRoundRectangle(StartX, StartY, BorderWidth, BorderHeight, color, BorderArcRadius);
                 } else {
-                    painter.DrawRectangle(StartX, StartY, BorderWidth, BorderHeight, tempBorderColor);
+                    painter.DrawRectangle(StartX, StartY, BorderWidth, BorderHeight, color);
                 }
                 break;
             }
             case BorderTypeBits::TOP: {
-                painter.DrawHLine(StartX, StartY, BorderWidth, tempBorderColor);
+                painter.BlendRectangle(StartX, StartY, BorderWidth, 1, color);
                 break;
             }
             case BorderTypeBits::RIGHT: {
-                painter.DrawVLine(StartX + BorderWidth - 1, StartY, BorderHeight, tempBorderColor);
+                painter.BlendRectangle(StartX + BorderWidth - 1, StartY, 1, BorderHeight, color);
                 break;
             }
             case BorderTypeBits::BOTTOM: {
-                painter.DrawHLine(StartX, StartY + BorderHeight - 1, BorderWidth, tempBorderColor);
+                painter.BlendRectangle(StartX, StartY + BorderHeight - 1, BorderWidth, 1, color);
                 break;
             }
             case BorderTypeBits::LEFT: {
-                painter.DrawVLine(StartX, StartY, BorderHeight, tempBorderColor);
+                painter.BlendRectangle(StartX, StartY, 1, BorderHeight, color);
                 break;
             }
             default:
