@@ -11,7 +11,9 @@ LOG_MODULE_REGISTER(lib_grvl, LOG_LEVEL_INF);
 
 static void ZephyrInputCallback(input_event* evt, void* user_data)
 {
-    static_cast<grvl::ZephyrApp*>(grvl::Application::GetInstance())->HandleInput(evt);
+    if(auto* app = static_cast<grvl::ZephyrApp*>(grvl::Application::GetInstance())) {
+        app->HandleInput(evt);
+    }
 }
 
 INPUT_CALLBACK_DEFINE(nullptr, ZephyrInputCallback, nullptr);
@@ -27,20 +29,27 @@ namespace grvl {
     {
         switch(evt->code) {
             case INPUT_BTN_TOUCH:
-                mouse.pressed = evt->value;
+                touch.pressed = evt->value;
                 break;
 
             case INPUT_ABS_X:
-                mouse.x = evt->value;
+                touch.x = evt->value;
                 break;
 
             case INPUT_ABS_Y:
-                mouse.y = evt->value;
+                touch.y = evt->value;
                 break;
 
             default:
                 LOG_WRN_ONCE("Unknown input event %d", evt->code);
                 break;
+        }
+
+        if(evt->sync && k_msgq_put(&touch_queue, &touch, K_NO_WAIT) != 0) {
+            // Only when nothing is polled for long. The latest state counts more than the oldest one.
+            TouchState oldest;
+            k_msgq_get(&touch_queue, &oldest, K_NO_WAIT);
+            k_msgq_put(&touch_queue, &touch, K_NO_WAIT);
         }
     }
 
@@ -113,6 +122,7 @@ namespace grvl {
         : Application(0, 0, sideways)
     {
         display_device = display;
+        k_msgq_init(&touch_queue, reinterpret_cast<char*>(touch_queue_buffer), sizeof(TouchState), ARRAY_SIZE(touch_queue_buffer));
     }
 
     ZephyrApp::~ZephyrApp()
@@ -184,7 +194,20 @@ namespace grvl {
 
     void ZephyrApp::Poll()
     {
-        Manager::GetInstance().ProcessTouchPoint(mouse.pressed, mouse.x, mouse.y);
+        Manager& manager = Manager::GetInstance();
+
+        TouchState state;
+        bool changed = false;
+        while(k_msgq_get(&touch_queue, &state, K_NO_WAIT) == 0) {
+            changed = true;
+            processed_touch = state;
+            manager.ProcessTouchPoint(state.pressed, state.x, state.y);
+        }
+
+        if(!changed) {
+            // also without a change, for long presses
+            manager.ProcessTouchPoint(processed_touch.pressed, processed_touch.x, processed_touch.y);
+        }
     }
 
 }

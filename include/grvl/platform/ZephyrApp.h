@@ -9,6 +9,7 @@
 #include <zephyr/device.h>
 #include <zephyr/drivers/display.h>
 #include <zephyr/input/input.h>
+#include <zephyr/kernel.h>
 #include <zephyr/linker/devicetree_regions.h>
 
 namespace grvl {
@@ -23,11 +24,19 @@ namespace grvl {
     // it is recomended to create the instance before the main render loop and only destroy it after the loop exits.
     class ZephyrApp : public Application {
 
-        struct {
+        struct TouchState {
             bool pressed;
             int32_t x;
             int32_t y;
-        } mouse;
+        };
+
+        // the latest state, used by the thread of the input driver
+        TouchState touch {};
+        // The changes that Poll() did not process yet: a tap can be shorter than a frame
+        k_msgq touch_queue;
+        TouchState touch_queue_buffer[32];
+        // the last state that Poll() processed
+        TouchState processed_touch {};
 
         int bpp;
         Format format;
