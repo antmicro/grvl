@@ -18,6 +18,8 @@
 #include <grvl/Font.h>
 #include <grvl/grvl.h>
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 
 #define STB_TRUETYPE_IMPLEMENTATION
@@ -58,6 +60,70 @@ namespace grvl {
     /*
      * Font
      */
+
+    struct Font::TextGamma {
+        // As in Skia, which has 3 bits for the brightness
+        static constexpr int STEP_BITS = 3;
+        static constexpr int STEPS = 1 << STEP_BITS;
+
+        std::array<std::array<uint8_t, 256>, STEPS> tables;
+        // by the original bitmap, missing glyphs share that of the fallback
+        std::unordered_map<const uint8_t*, std::array<std::unique_ptr<uint8_t[]>, STEPS>> bitmaps;
+
+        TextGamma(float contrast, float gamma)
+        {
+            for(int step = 0; step < STEPS; step++) {
+                // the bits repeated to make 8 of them
+                const float text = (step << 5 | step << 2 | step >> 1) / 255.0f;
+                const float background = 1 - text;
+                const float linearText = std::pow(text, gamma);
+                const float linearBackground = std::pow(background, gamma);
+
+                for(int i = 0; i < 256; i++) {
+                    const float coverage = i / 255.0f;
+                    const float alpha = coverage + (1 - coverage) * coverage * contrast * linearBackground;
+
+                    // The color that blending in linear space gives, and the alpha that gives it without
+                    const float color = std::pow(linearText * alpha + linearBackground * (1 - alpha), 1 / gamma);
+                    const float corrected = (color - background) / (text - background);
+                    tables[step][i] = static_cast<uint8_t>(std::clamp(corrected * 255 + 0.5f, 0.0f, 255.0f));
+                }
+            }
+        }
+    };
+
+    Font::Font() = default;
+    Font::Font(Font&& other) = default;
+
+    void Font::SetTextGamma(float contrast, float gamma)
+    {
+        if(!(contrast >= 0 && contrast <= 1 && gamma > 0)) {
+            Log(ERROR, "Invalid text contrast %f or gamma %f", contrast, gamma);
+            return;
+        }
+
+        const bool enabled = contrast != 0 || gamma != 1;
+        text_gamma = enabled ? std::make_unique<TextGamma>(contrast, gamma) : nullptr;
+    }
+
+    const uint8_t* Font::GetBitmapForColor(const Glyph& glyph, uint32_t color)
+    {
+        if(!text_gamma || !glyph.bitmap) {
+            return glyph.bitmap;
+        }
+
+        // Rec. 709
+        const uint32_t luminance = (((color >> 16) & 0xff) * 54 + ((color >> 8) & 0xff) * 183 + (color & 0xff) * 19) >> 8;
+        const uint32_t step = luminance >> (8 - TextGamma::STEP_BITS);
+
+        auto& bitmap = text_gamma->bitmaps[glyph.bitmap][step];
+        if(!bitmap) {
+            const auto& table = text_gamma->tables[step];
+            bitmap = std::make_unique<uint8_t[]>(glyph.bytes());
+            std::transform(glyph.bitmap, glyph.bitmap + glyph.bytes(), bitmap.get(), [&](uint8_t coverage) { return table[coverage]; });
+        }
+        return bitmap.get();
+    }
 
     Font::~Font()
     {

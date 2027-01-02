@@ -141,6 +141,7 @@ namespace grvl {
             FillRectangle(clipLeft - 1, clipTop - 1, clippedWidth + 2, clippedHeight + 2, background);
         }
 
+        glyph.bitmap = const_cast<uint8_t*>(Font->GetBitmapForColor(glyph, color));
         DrawGlyph(glyph, srcX, srcY, clipLeft, clipTop, clippedWidth, clippedHeight, color);
     }
 

@@ -27,12 +27,14 @@
 #include <grvl/render/SoftwareCompositor.h>
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <fstream>
 #include <iterator>
 #include <memory>
 #include <random>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace grvl;
@@ -266,5 +268,70 @@ TEST_CASE("Kerning of a damaged font", "[font]")
                 kerning.GetAdvance(glyph, 299 - glyph);
             }
         }
+    }
+}
+
+TEST_CASE("Text gamma", "[font]")
+{
+    gui_callbacks_t callbacks {};
+    grvl::grvl::Init(&callbacks);
+
+    KernedFont font;
+    const auto coverage = [&](uint8_t of, uint32_t color) {
+        // a bitmap is corrected once, so a new font for each
+        KernedFont font;
+        font.pixel = of;
+        font.SetTextGamma(0.2f, 1.1875f);
+        return static_cast<int>(*font.GetBitmapForColor(font.GetGlyph('A'), color));
+    };
+
+    SECTION("Off by default")
+    {
+        font.pixel = 0x40;
+        CHECK(font.GetBitmapForColor(font.GetGlyph('A'), 0xFFFFFFFF) == &font.pixel);
+
+        font.SetTextGamma(0.2f, 1.2f);
+        CHECK(font.GetBitmapForColor(font.GetGlyph('A'), 0xFFFFFFFF) != &font.pixel);
+        CHECK(font.GetBitmapForColor(font.GetGlyph(' '), 0xFFFFFFFF) == nullptr);
+
+        font.SetTextGamma(0, 1);
+        CHECK(font.GetBitmapForColor(font.GetGlyph('A'), 0xFFFFFFFF) == &font.pixel);
+    }
+
+    SECTION("Invalid values change nothing")
+    {
+        for(const auto& [contrast, gamma] : { std::pair { -0.1f, 1.0f }, { 1.1f, 1.0f }, { 0.0f, 0.0f }, { 0.0f, -1.0f }, { NAN, 1.0f } }) {
+            font.SetTextGamma(contrast, gamma);
+            CHECK(font.GetBitmapForColor(font.GetGlyph('A'), 0xFFFFFFFF) == &font.pixel);
+        }
+    }
+
+    SECTION("The values of Skia")
+    {
+        const int input[] = { 0, 32, 64, 128, 192, 255 };
+        const std::pair<uint32_t, std::array<int, 6>> expected[] = {
+            { 0xFF000000, { 0, 32, 64, 125, 187, 255 } },
+            { 0xFF50555B, { 0, 34, 67, 131, 194, 255 } },
+            { 0xFF8080FF, { 0, 35, 69, 134, 197, 255 } },
+            { 0xFFB4B9C0, { 0, 36, 71, 136, 198, 255 } },
+            { 0xFFFFFFFF, { 0, 44, 80, 143, 201, 255 } },
+        };
+        for(const auto& [color, values] : expected) {
+            for(int i = 0; i < 6; i++) {
+                INFO("color " << std::hex << color << ", coverage " << std::dec << input[i]);
+                CHECK(coverage(input[i], color) == values[i]);
+            }
+        }
+    }
+
+    SECTION("Text is drawn with it")
+    {
+        font.pixel = 0x40;
+        font.SetTextGamma(0.2f, 1.1875f);
+        const int white = coverage(0x40, 0xFFFFFFFF);
+        CHECK(static_cast<int>(DrawText<uint32_t>(font, "A", 0xFFFFFFFF, Format::XRGB8888)[0] & 0xFF) == white);
+        // and again, from the copy that it has
+        CHECK(static_cast<int>(DrawText<uint32_t>(font, "A", 0xFFFFFFFF, Format::XRGB8888)[0] & 0xFF) == white);
+        CHECK(font.pixel == 0x40);
     }
 }

@@ -63,9 +63,9 @@ namespace grvl {
     /// Represents font loaded into memory.
     class Font {
     public:
-        Font() = default;
+        Font();
         Font(const Font& other) = delete;
-        Font(Font&& other) = default;
+        Font(Font&& other);
 
         virtual ~Font();
 
@@ -87,9 +87,28 @@ namespace grvl {
         /// Return some fallback glyph for when the requested one is missing
         Glyph GetFallback();
 
+        /// Corrects the coverage of the glyphs for the brightness of the text color, as Skia does. Without it,
+        /// light text on a dark background looks thinner than dark text on a light one. The background is not
+        /// known, it is taken to be the opposite of the text.
+        ///
+        /// Keeps a corrected copy of each glyph that is drawn, for each of 8 steps of brightness that it is drawn
+        /// with. Call it before the font is used: what is drawn already does not change.
+        ///
+        /// @param contrast 0 to 1, more makes dark text bolder. Chromium uses 0.2 on Linux.
+        /// @param gamma above 0, more makes light text bolder. Chromium uses 1.2 on Linux.
+        /// A contrast of 0 and a gamma of 1 turn it off, as it is by default.
+        void SetTextGamma(float contrast, float gamma);
+
+        /// Bitmap to draw a glyph of this font with in the given color (ARGB8888)
+        const uint8_t* GetBitmapForColor(const Glyph& glyph, uint32_t color);
+
     protected:
         std::unordered_map<uint32_t, Glyph> glyphs;
         int16_t height = 0;
+
+    private:
+        struct TextGamma;
+        std::unique_ptr<TextGamma> text_gamma;
     };
 
     /// Wraps a TTF file data.

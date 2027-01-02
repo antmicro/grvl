@@ -147,6 +147,15 @@ displayManager->AddFontToFontContainer("my_font_ttf_14px", new TrueTypeFont(data
 
 The size of a `TrueTypeFont` is by default that of its ascent and descent together, so letters are smaller than in CSS and design tools, which give the size of the em. Use `FontSizeUnit::Em` for the latter, or `--em-size` in place of `--size` in `gbf`.
 
+Light text on a dark background looks thinner than dark text on a light one. Skia, and thus Chromium and Android, corrects this, and grvl can do the same for a font:
+
+```cpp
+auto* font = new TrueTypeFont(data, 14, FontSizeUnit::Em);
+font->SetTextGamma(0.2f, 1.2f); // contrast and gamma, these are the values of Chromium on Linux
+```
+
+Don't set it for fonts of icons.
+
 ## Default fonts
 
 When a font is not specified for an element (or the font is not found) grvl will try using the *normal* font - and if that is not present - the *default* font.
