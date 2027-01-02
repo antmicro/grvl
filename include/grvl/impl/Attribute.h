@@ -60,7 +60,7 @@ std::optional<R> stringParse(std::string_view str, int base)
         return std::nullopt;
     }
 
-    if(ptr != str.end()) {
+    if(ptr != str.data() + str.size()) {
         return std::nullopt;
     }
 

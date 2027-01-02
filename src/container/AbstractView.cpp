@@ -36,12 +36,12 @@ namespace grvl {
 
         CollectionDefinition result {};
 
-        if(std::from_chars(first.begin(), first.end(), result.position).ec != std::errc {}) {
+        if(std::from_chars(first.data(), first.data() + first.size(), result.position).ec != std::errc {}) {
             std::string copy { first };
             Log(WARN, "Invalid position '%s' in collection definition '%s'", copy.c_str(), definition.c_str());
         }
 
-        if(std::from_chars(second.begin(), second.end(), result.size).ec != std::errc {}) {
+        if(std::from_chars(second.data(), second.data() + second.size(), result.size).ec != std::errc {}) {
             std::string copy { second };
             Log(WARN, "Invalid size '%s' in collection definition '%s'", copy.c_str(), definition.c_str());
         }

@@ -76,7 +76,7 @@ namespace grvl {
         }
 
         GridView(const GridView& other) = default;
-        GridView& operator=(const GridView& other) = default;
+        GridView& operator=(const GridView& other) = delete;
 
         void SetGridParameters(uint32_t width, uint32_t height, uint32_t horizontalOffset, uint32_t verticalOffset);
         void AddElement(Component* item);
