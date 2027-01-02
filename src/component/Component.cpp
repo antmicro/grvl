@@ -348,8 +348,12 @@ namespace grvl {
 
     void Component::SetVisible(bool state)
     {
+        const bool hidden = Visible && !state;
         Visible = state;
         InvalidateState();
+        if(hidden) {
+            ReleaseDrawings();
+        }
     }
     bool Component::IsVisible() const
     {

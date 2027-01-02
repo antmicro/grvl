@@ -212,6 +212,14 @@ namespace grvl {
         return GetElement(ComponentID) != nullptr;
     }
 
+    void Container::ReleaseDrawings()
+    {
+        Component::ReleaseDrawings();
+        for(Component* element : Elements) {
+            element->ReleaseDrawings();
+        }
+    }
+
     void Container::CheckPlacement()
     {
         static constexpr auto bufferSize = 100;

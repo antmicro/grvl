@@ -39,6 +39,7 @@ add_executable(tests
     slider_wheel.cpp
     font_property.cpp
     view_long_press.cpp
+    release_drawings.cpp
 )
 
 target_link_libraries(tests PRIVATE grvl Catch2::Catch2WithMain)

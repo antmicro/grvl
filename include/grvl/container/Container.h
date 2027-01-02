@@ -42,6 +42,7 @@ namespace grvl {
         virtual ~Container();
 
         virtual void CheckPlacement();
+        void ReleaseDrawings() override;
         void SetBackgroundImage(Image* image);
 
         std::vector<Component*>& GetElements();

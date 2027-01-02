@@ -237,6 +237,10 @@ namespace grvl {
         void SetState(ComponentState state);
         virtual void SetVisible(bool state);
 
+        /// Frees what is kept of the drawn component, and of those inside of it. The next frame draws them again
+        /// if they are visible. Called when a component gets hidden.
+        virtual void ReleaseDrawings() { InvalidateState(); }
+
         const char* GetID();
         const char* GetParentID();
         int32_t GetX() const;
