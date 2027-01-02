@@ -261,6 +261,9 @@ namespace grvl {
         virtual void OnRelease();
         virtual void OnClick();
 
+        /// Called when the pointer comes over the component, or leaves it. Don't delete components in it.
+        virtual void OnHoverChange(bool hovered) { }
+
         void SetOnPressEvent(const Event& event);
         void SetOnReleaseEvent(const Event& event);
         void SetOnClickEvent(const Event& event);

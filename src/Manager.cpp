@@ -1419,12 +1419,14 @@ namespace grvl {
         // leave from the inside out, enter from the outside in
         for(auto component = previous.rbegin(); component != previous.rend(); ++component) {
             if(!contains(hoverPath, *component)) {
+                (*component)->OnHoverChange(false);
                 QueuePointerEvent(*component, PointerEventType::Leave);
             }
         }
         for(Component* component : hoverPath) {
             component->trackedByPointer = true;
             if(!contains(previous, component)) {
+                component->OnHoverChange(true);
                 QueuePointerEvent(component, PointerEventType::Enter);
             }
         }

@@ -21,6 +21,7 @@
 #include <grvl/Font.h>
 #include <grvl/Painter.h>
 #include <grvl/component/AbstractButton.h>
+#include <grvl/impl/StateLayer.h>
 #include <grvl/render/RasterizerState.h>
 
 namespace grvl {
@@ -89,6 +90,11 @@ namespace grvl {
     /// * backgroundColor         - button background color (default: transparent)
     /// * activeBackgroundColor   - button background color while pressed (default: backgroundColor)
     ///
+    /// * rippleColor             - color of a ripple that grows from the pressed point (default: transparent, for none)
+    /// * hoverColor              - tint while the pointer is over the button (default: transparent). Both are drawn
+    ///                             over the content, so they should be translucent. A SwitchButton with an
+    ///                             indicator has none
+    ///
     /// * frameColor              - button frame color (default: transparent)
     /// * text_top_offset         - caption text top position offset
     ///
@@ -141,6 +147,8 @@ namespace grvl {
         void SetActiveTextColor(uint32_t color);
         void SetIcoColor(uint32_t color);
         void SetActiveIcoColor(uint32_t color);
+        void SetRippleColor(uint32_t color);
+        void SetHoverColor(uint32_t color);
         void SetIcoFont(Font* font);
         void SetIcoChar(int32_t textIco);
         void SetImagePosition(int32_t x, int32_t y);
@@ -160,6 +168,8 @@ namespace grvl {
         uint32_t GetIcoColor() const;
         uint32_t GetActiveTextColor();
         uint32_t GetActiveIcoColor() const;
+        uint32_t GetRippleColor() const { return RippleColor; }
+        uint32_t GetHoverColor() const { return HoverColor; }
         Font* GetIcoFont();
         HorizontalAlignment GetContentAlignment() const;
         ButtonContentLayoutMode GetContentLayoutMode() const;
@@ -171,6 +181,11 @@ namespace grvl {
 
         void Draw(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY) override;
         void Redraw(Painter& rasterizer, int32_t x, int32_t y) override;
+
+        Touch::TouchResponse ProcessTouch(const Touch& tp, int32_t ParentX, int32_t ParentY, int32_t modificator = 0) override;
+        void OnPress() override;
+        void OnRelease() override;
+        void OnHoverChange(bool hovered) override;
 
         void PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder) override;
 
@@ -186,11 +201,19 @@ namespace grvl {
         GENERATE_DUK_UNSIGNED_INT_GETTER(Button, ActiveTextColor, GetActiveTextColor)
         GENERATE_DUK_COLOR_SETTER(Button, ActiveTextColor, SetActiveTextColor)
 
+        GENERATE_DUK_UNSIGNED_INT_GETTER(Button, RippleColor, GetRippleColor)
+        GENERATE_DUK_COLOR_SETTER(Button, RippleColor, SetRippleColor)
+
+        GENERATE_DUK_UNSIGNED_INT_GETTER(Button, HoverColor, GetHoverColor)
+        GENERATE_DUK_COLOR_SETTER(Button, HoverColor, SetHoverColor)
+
     protected:
         uint32_t TextColor { COLOR_ARGB8888_BLACK };
         uint32_t ActiveTextColor { COLOR_ARGB8888_BLACK };
         uint32_t IcoColor { COLOR_ARGB8888_BLACK };
         uint32_t ActiveIcoColor { COLOR_ARGB8888_BLACK };
+        uint32_t RippleColor { COLOR_ARGB8888_TRANSPARENT };
+        uint32_t HoverColor { COLOR_ARGB8888_TRANSPARENT };
         int32_t TextTopOffset { 0 };
         int32_t IcoChar;
         Font* IcoFont;
@@ -217,6 +240,15 @@ namespace grvl {
         bool ShouldCancelTouchOnMove(int32_t StartX, int32_t StartY, int32_t DeltaX, int32_t DeltaY) const override;
 
         void CollectColorProperties(std::vector<ColorProperty>& properties) const override;
+
+    private:
+        /// Draws the ripple and the hover tint.
+        void DrawStateLayer(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY);
+
+        // only for a button that has one of its colors
+        DelOnCopy<StateLayer> stateLayer;
+        int32_t pressX { 0 };
+        int32_t pressY { 0 };
     };
 
 } /* namespace grvl */

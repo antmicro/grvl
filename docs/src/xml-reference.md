@@ -251,6 +251,8 @@ One of: `none`, `box`, `top`, `right`, `bottom`, `left`.
 * icoChar
 * icoFont
 * icoColor
+* rippleColor - color of a ripple that grows from the point where the button is pressed. Transparent by default, for none
+* hoverColor - tint while the pointer is over the button. Transparent by default
 * alignment
 * contentLayout
 * imageTextGap
@@ -262,6 +264,13 @@ One of: `none`, `box`, `top`, `right`, `bottom`, `left`.
 
 ```xml
 <button id="close_popup_btn" x="100" y="10" width="100" height="50" backgroundColor="#ffffffff" textColor="#ff0000ff" activeTextColor="#ffff00ff" onClick="ClosePopup" text="Close" font="roboto-medium" />
+```
+
+With the press feedback of Material Design. The ripple and the tint are over the text, so make them translucent.
+A `SwitchButton` with an indicator has neither:
+
+```xml
+<button width="100" height="40" text="Save" borderType="box" borderArcRadius="20" backgroundColor="#ff0b57d0" rippleColor="#30ffffff" hoverColor="#18ffffff" />
 ```
 
 ### Clock

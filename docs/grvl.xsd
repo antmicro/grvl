@@ -50,6 +50,8 @@
                     <xs:attribute name="icoFont" type="xs:string"/>
                     <xs:attribute name="icoColor" type="colorType"/>
                     <xs:attribute name="activeIcoColor" type="colorType"/>
+                    <xs:attribute name="rippleColor" type="colorType"/>
+                    <xs:attribute name="hoverColor" type="colorType"/>
                     <xs:attribute name="frameColor" type="colorType"/>
                     <xs:attribute name="selectedFrameColor" type="colorType"/>
                     <xs:attribute name="text_top_offset" type="xs:integer"/>
@@ -248,6 +250,8 @@
                     <xs:attribute name="icoFont" type="xs:string"/>
                     <xs:attribute name="icoColor" type="colorType"/>
                     <xs:attribute name="activeIcoColor" type="colorType"/>
+                    <xs:attribute name="rippleColor" type="colorType"/>
+                    <xs:attribute name="hoverColor" type="colorType"/>
                     <xs:attribute name="activeBorderColor" type="colorType"/>
                     <xs:attribute name="text_top_offset" type="xs:integer"/>
                     <xs:attribute name="image_x" type="xs:integer"/>

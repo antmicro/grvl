@@ -94,6 +94,8 @@ namespace grvl {
         SetActiveTextColor(xml.Attribute("activeTextColor").ElseStyle().ParseColor().GetOr(GetTextColor()));
         SetIcoColor(xml.Attribute("icoColor").ElseStyle().ParseColor().GetOr(GetTextColor()));
         SetActiveIcoColor(xml.Attribute("activeIcoColor").ElseStyle().ParseColor().GetOr(GetIcoColor()));
+        SetRippleColor(xml.Attribute("rippleColor").ElseStyle().ParseColor().GetOr(COLOR_ARGB8888_TRANSPARENT));
+        SetHoverColor(xml.Attribute("hoverColor").ElseStyle().ParseColor().GetOr(COLOR_ARGB8888_TRANSPARENT));
 
         SetTextTopOffset(xml.AnyAttribute("text_top_offset", "textTopOffset").ElseStyle().Parse<uint32_t>().GetOr(0));
 
@@ -149,6 +151,67 @@ namespace grvl {
 
         rastState->SetPosition(ParentRenderX + X, ParentRenderY + Y);
         compositor.Enqueue(*rastState);
+        DrawStateLayer(compositor, ParentRenderX, ParentRenderY);
+    }
+
+    void Button::DrawStateLayer(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
+    {
+        if(stateLayer) {
+            const int32_t radius = BorderType == BorderTypeBits::BOX ? BorderArcRadius : 0;
+            stateLayer->Draw(compositor, { ParentRenderX + X, ParentRenderY + Y, Width, Height, radius }, RippleColor, HoverColor);
+        }
+    }
+
+    Touch::TouchResponse Button::ProcessTouch(const Touch& tp, int32_t ParentX, int32_t ParentY, int32_t modificator)
+    {
+        if(tp.GetState() == Touch::Pressed) {
+            pressX = tp.GetStartX() - ParentX - X;
+            pressY = tp.GetStartY() - ParentY - Y;
+        }
+        return AbstractButton::ProcessTouch(tp, ParentX, ParentY, modificator);
+    }
+
+    void Button::OnPress()
+    {
+        AbstractButton::OnPress();
+        if(!IsColorTransparent(RippleColor)) {
+            if(!stateLayer) {
+                stateLayer = std::make_unique<StateLayer>();
+            }
+            stateLayer->Press(pressX, pressY);
+        }
+    }
+
+    void Button::OnRelease()
+    {
+        AbstractButton::OnRelease();
+        if(stateLayer) {
+            stateLayer->Release();
+        }
+    }
+
+    void Button::OnHoverChange(bool hovered)
+    {
+        AbstractButton::OnHoverChange(hovered);
+        if(!stateLayer) {
+            if(!hovered || IsColorTransparent(HoverColor)) {
+                return;
+            }
+            stateLayer = std::make_unique<StateLayer>();
+        }
+        stateLayer->SetHovered(hovered);
+    }
+
+    void Button::SetRippleColor(uint32_t color)
+    {
+        RippleColor = color;
+        InvalidateState();
+    }
+
+    void Button::SetHoverColor(uint32_t color)
+    {
+        HoverColor = color;
+        InvalidateState();
     }
 
     void Button::Redraw(Painter& rasterizer, int32_t x, int32_t y)
@@ -332,6 +395,8 @@ namespace grvl {
     void Button::PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder)
     {
         AbstractButton::PopulateJavaScriptObject(jsObjectBuilder);
+        jsObjectBuilder.AddProperty("rippleColor", Button::JSGetRippleColorWrapper, Button::JSSetRippleColorWrapper);
+        jsObjectBuilder.AddProperty("hoverColor", Button::JSGetHoverColorWrapper, Button::JSSetHoverColorWrapper);
         jsObjectBuilder.AddProperty("icoColor", Button::JSGetIcoColorWrapper, Button::JSSetIcoColorWrapper);
         jsObjectBuilder.AddProperty("activeIcoColor", Button::JSGetActiveIcoColorWrapper, Button::JSSetActiveIcoColorWrapper);
         jsObjectBuilder.AddProperty("textColor", Button::JSGetTextColorWrapper, Button::JSSetTextColorWrapper);
@@ -415,6 +480,8 @@ namespace grvl {
                               { "activeTextColor", "textColor", CallSetter<Button, &Button::SetActiveTextColor> },
                               { "icoColor", "textColor", CallSetter<Button, &Button::SetIcoColor> },
                               { "activeIcoColor", "icoColor", CallSetter<Button, &Button::SetActiveIcoColor> },
+                              { "rippleColor", nullptr, CallSetter<Button, &Button::SetRippleColor> },
+                              { "hoverColor", nullptr, CallSetter<Button, &Button::SetHoverColor> },
                           });
     }
 

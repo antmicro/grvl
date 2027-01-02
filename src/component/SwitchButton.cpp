@@ -214,7 +214,7 @@ namespace grvl {
     void SwitchButton::OnPress()
     {
         previousSwitchState = switchState;
-        Component::OnPress();
+        Button::OnPress();
     }
 
     void SwitchButton::OnRelease()
@@ -226,7 +226,7 @@ namespace grvl {
                 Manager::GetInstance().GetEventsQueueInstance().push(&onSwitchOFF);
             }
         }
-        Component::OnRelease();
+        Button::OnRelease();
     }
 
     void SwitchButton::OnClick()
