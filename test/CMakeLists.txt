@@ -35,6 +35,7 @@ add_executable(tests
     border.cpp
     move.cpp
     blocks_touch.cpp
+    drag.cpp
 )
 
 target_link_libraries(tests PRIVATE grvl Catch2::Catch2WithMain)

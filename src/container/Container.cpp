@@ -250,7 +250,7 @@ namespace grvl {
             const int32_t x = tp.GetCurrentX() - ParentX;
             const int32_t y = tp.GetCurrentY() - ParentY;
             // IsTouchPointInObject() leaves out the first row and column
-            if(IsTouchPointInObject(x, y) || (blocksTouch && IsUnderPointer(x, y))) { // Container selected
+            if(IsTouchPointInObject(x, y) || ((blocksTouch || IsDraggable()) && IsUnderPointer(x, y))) { // Container selected
                 for(int32_t i = Elements.size() - 1; i >= 0; i--) {
                     if(Elements[i]->IsVisible() && Touch::TouchHandled == Elements[i]->ProcessTouch(tp, ParentX + X, ParentY + Y, modificator)) { // Trigger onPress
                         SetCurrentlySelectedComponent(Elements[i]);
@@ -259,9 +259,10 @@ namespace grvl {
                     }
                 }
 
-                if(!touchActive && blocksTouch) {
+                if(!touchActive && (blocksTouch || IsDraggable())) {
                     touchActive = true;
                     lastActiveChild = nullptr;
+                    PrepareDrag();
                 }
             } else {
                 return Touch::TouchNotApplicable;
@@ -270,6 +271,9 @@ namespace grvl {
 
         if(touchActive) {
             if(childDropped || lastActiveChild == NULL) { // Process data
+                if(tp.GetState() != Touch::Pressed) {
+                    ProcessDrag(tp);
+                }
                 if(tp.GetState() == Touch::Released) {
                     touchActive = false;
                     return Touch::TouchReleased;
@@ -297,7 +301,7 @@ namespace grvl {
             return false;
         }
         path.push_back(this);
-        if(FindPointerPathInChildren(x - X, y - Y, path) || HasPointerEvents() || blocksTouch) {
+        if(FindPointerPathInChildren(x - X, y - Y, path) || HasPointerEvents() || blocksTouch || IsDraggable()) {
             return true;
         }
         path.pop_back();

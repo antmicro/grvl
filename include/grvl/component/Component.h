@@ -32,6 +32,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <stdint.h>
 #include <string>
 #include <string_view>
@@ -285,6 +286,42 @@ namespace grvl {
         void SetInteractive(bool value) { interactive = value; }
         bool IsInteractive() const { return interactive; }
 
+        /// Sets whether the component can be dragged: it follows a touch that starts on it, or the left button of a
+        /// mouse. Setting its position while it is dragged moves it there, and it follows from there on.
+        ///
+        /// @remark
+        /// A container is dragged by the parts where no child takes the touch, e.g. by labels that are not
+        /// interactive. A component that was dragged gets no click. For containers that place their children by x
+        /// and y. Scroll views and custom views can not be dragged.
+        void SetDraggable(bool value);
+        bool IsDraggable() const { return dragging && dragging->enabled; }
+        /// @return Whether the component is being dragged now.
+        bool IsDragged() const { return dragging && dragging->active; }
+
+        /// Limits of the position of a component while it is dragged.
+        enum class DragLimit {
+            MinX,
+            MaxX,
+            MinY,
+            MaxY,
+            Count
+        };
+
+        /// Sets a limit of the position in the container, e.g. the same minimum and maximum of x to drag only up and
+        /// down. Without a limit the component stays inside of its container. If it is larger than that, its edges
+        /// can't come inside, which is for panning.
+        void SetDragLimit(DragLimit limit, std::optional<int32_t> value);
+        int32_t GetDragLimit(DragLimit limit) const;
+
+        enum class DragEvent {
+            Start,
+            Move,
+            End,
+            Count
+        };
+
+        void SetDragEvent(DragEvent type, const Event& event);
+
         /// Finds what is under the pointer, by the same rules as for a touch: a container without a child at the
         /// point lets the pointer through to what is below it, unless it has a pointer event itself.
         ///
@@ -424,6 +461,14 @@ namespace grvl {
         GENERATE_DUK_FLOAT_GETTER(Component, Opacity, GetOpacity)
         GENERATE_DUK_FLOAT_SETTER(Component, Opacity, SetOpacity)
 
+        GENERATE_DUK_BOOLEAN_GETTER(Component, Draggable, IsDraggable)
+        GENERATE_DUK_BOOLEAN_SETTER(Component, Draggable, SetDraggable)
+
+        template <DragLimit limit>
+        static duk_ret_t JSGetDragLimitWrapper(duk_context* ctx);
+        template <DragLimit limit>
+        static duk_ret_t JSSetDragLimitWrapper(duk_context* ctx);
+
         static duk_ret_t JSFadeInWrapper(duk_context* ctx);
         static duk_ret_t JSFadeOutWrapper(duk_context* ctx);
         static duk_ret_t JSFadeToWrapper(duk_context* ctx);
@@ -492,6 +537,13 @@ namespace grvl {
         BorderTypeBits BorderType { BorderTypeBits::NONE };
         uint32_t BorderArcRadius { 0 };
 
+        /// For ProcessTouch(): prepares for a drag, on a press that the component itself takes.
+        void PrepareDrag();
+        /// For ProcessTouch(): moves the component if it is dragged.
+        ///
+        /// @return Whether the touch is a drag. If not, it is for something else.
+        bool ProcessDrag(const Touch& tp);
+
         virtual bool ShouldCancelTouchOnMove(int32_t StartX, int32_t StartY, int32_t DeltaX, int32_t DeltaY) const;
         virtual Touch::TouchResponse ProcessMove(int32_t StartX, int32_t StartY, int32_t DeltaX, int32_t DeltaY);
         Touch::TouchResponse OnMoveCase(const Touch& tp, int32_t ParentX, int32_t ParentY);
@@ -543,6 +595,28 @@ namespace grvl {
             Transition progress { 0.0f, Transition::EaseOut };
         };
 
+        struct Dragging {
+            bool enabled { false };
+            std::array<std::optional<int32_t>, static_cast<size_t>(DragLimit::Count)> limits {};
+            std::array<Event, static_cast<size_t>(DragEvent::Count)> events {};
+
+            // of the touch in progress
+            bool prepared { false };
+            bool active { false };
+            // where the component would be without the limits and the touch
+            int32_t originX { 0 };
+            int32_t originY { 0 };
+            // where the last move put it, and how far the touch was then
+            int32_t x { 0 };
+            int32_t y { 0 };
+            int32_t deltaX { 0 };
+            int32_t deltaY { 0 };
+        };
+
+        Dragging& GetDragging();
+        void CopyDragging(const Component& other);
+        void PushDragEvent(DragEvent type);
+
         void StopMoving();
         /// Sets the positions of the components that are moving, called by the Manager on every main loop iteration.
         static void UpdateMovements();
@@ -557,6 +631,7 @@ namespace grvl {
         // Most components have none of these, so they only pay for a pointer
         std::unique_ptr<Shadow> shadow {};
         std::unique_ptr<Movement> movement {};
+        std::unique_ptr<Dragging> dragging {};
         std::unique_ptr<PointerEvents> pointerEvents {};
         std::unique_ptr<std::vector<ColorBinding>> colorBindings {};
         Container* parent { nullptr };

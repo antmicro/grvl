@@ -138,6 +138,26 @@ Containers can also be specified as `selection`, which makes it a single-choice 
 
 Where a container has no child, touches and pointer events go through it to what is below. With `blocksTouch="true"` it keeps them, for example for a menu or a dialog over other components. From JavaScript it is the property `blocksTouch`. Scroll views, such as `ListView`, always get the touches of their area.
 
+### Dragging
+
+A component with `draggable="true"` follows a touch that starts on it, or the left button of a mouse:
+
+```xml
+<division id="window" x="40" y="40" width="300" height="200" blocksTouch="true" draggable="true" onDragEnd="SaveLayout">
+    <label x="10" width="200" height="32" text="Notes" interactive="false" />
+    <button x="268" width="32" height="32" text="x" onClick="CloseWindow" />
+    <division id="content" y="32" width="300" height="168" blocksTouch="true" />
+</division>
+```
+
+A container is dragged by the parts where no child takes the touch: here by the label, but not by the button or the content. What was dragged gets no click.
+
+* draggable (true/false)
+* dragMinX, dragMaxX, dragMinY, dragMaxY - limits of `x` and `y`. By default the component stays inside of its container. One that is larger than its container can be panned, until its edge is at that of the container. Set the same minimum and maximum of an axis to drag only along the other one.
+* onDragStart, onDrag, onDragEnd (callbacks)
+
+It is for containers that place their children by position, such as `Division` and `customView`. Scroll views and custom views can not be dragged themselves. In a scroll view, set the limits of the y axis, as the view can be scrolled.
+
 ### Content of a button
 
 A `Button` has one text and one image. For more, put other components on top of it.

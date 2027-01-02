@@ -216,6 +216,12 @@ GetElementById("box").FadeIn(250, 100);
 
 In this example, the animation starts after 100 milliseconds and lasts 250 milliseconds.
 
+### Dragging
+
+The properties `draggable`, `dragMinX`, `dragMaxX`, `dragMinY` and `dragMaxY` are those of [XML](xml-reference.md#dragging). Assign `null` to a limit to get the default one back.
+
+Assigning `x` or `y` to a component while it is dragged moves it there, and it follows the touch from there on.
+
 ### Move animations
 
 `MoveTo(x, y, milliseconds[, onEnd][, delay])` moves a component from where it is to another position. The last arguments are those of the fades.

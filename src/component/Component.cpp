@@ -24,6 +24,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <limits>
 
 namespace grvl {
 
@@ -114,6 +115,7 @@ namespace grvl {
         onLongPress.SetSenderPointer(this);
         onLongPressRepeat.SetSenderPointer(this);
         CopyPointerEvents(other);
+        CopyDragging(other);
         CopyColorBindings(other);
     }
 
@@ -159,6 +161,7 @@ namespace grvl {
         onLongPress.SetSenderPointer(this);
         onLongPressRepeat.SetSenderPointer(this);
         CopyPointerEvents(other);
+        CopyDragging(other);
         CopyColorBindings(other);
 
         return *this;
@@ -442,6 +445,20 @@ namespace grvl {
             return Touch::TouchNotApplicable;
         }
 
+        if(tp.GetState() == Touch::Pressed) {
+            PrepareDrag();
+        } else if(const bool wasDragged = IsDragged(); ProcessDrag(tp)) {
+            if(!wasDragged) {
+                OnRelease(); // it is not a click
+            }
+            previousResponse = Touch::TouchHandled;
+            if(tp.GetState() == Touch::Released) {
+                touchActive = false;
+                previousResponse = Touch::TouchReleased;
+            }
+            return previousResponse;
+        }
+
         Touch::TouchResponse response = Touch::TouchHandled;
 
         // Touch Processing
@@ -475,13 +492,157 @@ namespace grvl {
     {
 
         Touch::TouchResponse response = Touch::TouchHandled;
-        response = ProcessMove(tp.GetStartX() - ParentX - X, tp.GetStartY() - ParentY - Y, tp.GetDeltaX(), tp.GetDeltaY());
+        // what can be dragged doesn't drop a touch that moves
+        const bool draggable = IsDraggable();
+        response = ProcessMove(tp.GetStartX() - ParentX - X, tp.GetStartY() - ParentY - Y,
+                               draggable ? 0 : tp.GetDeltaX(), draggable ? 0 : tp.GetDeltaY());
         if(response != Touch::TouchHandled && response != Touch::LongTouchHandled) { // Move not handled
             OnRelease();
             childDroppedTouch = true;
             response = Touch::TouchReleased;
         }
         return response;
+    }
+
+    Component::Dragging& Component::GetDragging()
+    {
+        if(!dragging) {
+            dragging = std::make_unique<Dragging>();
+        }
+        return *dragging;
+    }
+
+    void Component::CopyDragging(const Component& other)
+    {
+        if(!other.dragging) {
+            dragging = nullptr;
+            return;
+        }
+        dragging = std::make_unique<Dragging>(*other.dragging);
+        dragging->prepared = false;
+        dragging->active = false;
+        for(Event& event : dragging->events) {
+            event.SetSenderPointer(this);
+        }
+    }
+
+    void Component::SetDraggable(bool value)
+    {
+        if(!value && !dragging) {
+            return;
+        }
+        GetDragging().enabled = value;
+        if(!value) {
+            dragging->prepared = false;
+            dragging->active = false;
+        }
+    }
+
+    void Component::SetDragLimit(DragLimit limit, std::optional<int32_t> value)
+    {
+        if(value || dragging) {
+            GetDragging().limits[static_cast<size_t>(limit)] = value;
+        }
+    }
+
+    int32_t Component::GetDragLimit(DragLimit limit) const
+    {
+        if(dragging) {
+            if(const auto& value = dragging->limits[static_cast<size_t>(limit)]) {
+                return *value;
+            }
+        }
+
+        const bool horizontal = limit == DragLimit::MinX || limit == DragLimit::MaxX;
+        const bool minimum = limit == DragLimit::MinX || limit == DragLimit::MinY;
+        if(!parent) {
+            return minimum ? std::numeric_limits<int32_t>::min() : std::numeric_limits<int32_t>::max();
+        }
+        // negative if the component is larger than its container
+        const int32_t space = horizontal ? parent->GetWidth() - Width : parent->GetHeight() - Height;
+        return minimum ? std::min(space, 0) : std::max(space, 0);
+    }
+
+    void Component::SetDragEvent(DragEvent type, const Event& event)
+    {
+        if(!event.IsSet() && !dragging) {
+            return;
+        }
+        Event& destination = GetDragging().events[static_cast<size_t>(type)];
+        destination = event;
+        destination.SetSenderPointer(this);
+    }
+
+    void Component::PushDragEvent(DragEvent type)
+    {
+        Event& event = dragging->events[static_cast<size_t>(type)];
+        if(event.IsSet()) {
+            Manager::GetInstance().GetEventsQueueInstance().push(&event);
+        }
+    }
+
+    void Component::PrepareDrag()
+    {
+        if(dragging) {
+            dragging->prepared = dragging->enabled;
+            dragging->active = false;
+        }
+    }
+
+    bool Component::ProcessDrag(const Touch& tp)
+    {
+        // so that a click with an unsteady hand stays a click
+        static constexpr int32_t threshold = 4;
+
+        if(!dragging || !dragging->prepared) {
+            return false;
+        }
+
+        if(tp.GetState() == Touch::Released) {
+            const bool wasActive = dragging->active;
+            dragging->prepared = false;
+            dragging->active = false;
+            if(wasActive) {
+                PushDragEvent(DragEvent::End);
+            }
+            return wasActive;
+        }
+
+        if(!dragging->active) {
+            if(std::max(std::abs(tp.GetDeltaX()), std::abs(tp.GetDeltaY())) < threshold) {
+                return false;
+            }
+            StopMoving();
+            dragging->active = true;
+            dragging->originX = X;
+            dragging->originY = Y;
+            PushDragEvent(DragEvent::Start);
+        } else {
+            // if something else moved it since, go on from there
+            if(X != dragging->x) {
+                dragging->originX = X - dragging->deltaX;
+            }
+            if(Y != dragging->y) {
+                dragging->originY = Y - dragging->deltaY;
+            }
+        }
+
+        const auto limited = [this](int32_t value, DragLimit minimum, DragLimit maximum) {
+            return std::max(GetDragLimit(minimum), std::min(GetDragLimit(maximum), value));
+        };
+        const int32_t x = limited(dragging->originX + tp.GetDeltaX(), DragLimit::MinX, DragLimit::MaxX);
+        const int32_t y = limited(dragging->originY + tp.GetDeltaY(), DragLimit::MinY, DragLimit::MaxY);
+        const bool moved = x != X || y != Y;
+        X = x;
+        Y = y;
+        dragging->x = x;
+        dragging->y = y;
+        dragging->deltaX = tp.GetDeltaX();
+        dragging->deltaY = tp.GetDeltaY();
+        if(moved) {
+            PushDragEvent(DragEvent::Move);
+        }
+        return true;
     }
 
     bool Component::ShouldCancelTouchOnMove(int32_t StartX, int32_t StartY, int32_t DeltaX, int32_t DeltaY) const
@@ -824,6 +985,29 @@ namespace grvl {
         this->SetOnReleaseEvent(man->GetOrCreateCallback(xml.Attribute("onRelease").ParseCallback().GetOr({})));
         this->SetOnPressEvent(man->GetOrCreateCallback(xml.Attribute("onPress").ParseCallback().GetOr({})));
 
+        SetDraggable(xml.Attribute("draggable").ElseStyle().Parse<bool>().GetOr(false));
+        static constexpr std::pair<const char*, DragLimit> dragLimitAttributes[] {
+            { "dragMinX", DragLimit::MinX },
+            { "dragMaxX", DragLimit::MaxX },
+            { "dragMinY", DragLimit::MinY },
+            { "dragMaxY", DragLimit::MaxY },
+        };
+        for(const auto& [attribute, limit] : dragLimitAttributes) {
+            if(auto value = xml.Attribute(attribute).ElseStyle().Parse<int32_t>()) {
+                SetDragLimit(limit, value.Get());
+            }
+        }
+        static constexpr std::pair<const char*, DragEvent> dragEventAttributes[] {
+            { "onDragStart", DragEvent::Start },
+            { "onDrag", DragEvent::Move },
+            { "onDragEnd", DragEvent::End },
+        };
+        for(const auto& [attribute, type] : dragEventAttributes) {
+            if(auto callback = xml.Attribute(attribute).ParseCallback()) {
+                SetDragEvent(type, man->GetOrCreateCallback(callback.Get()));
+            }
+        }
+
         static constexpr std::pair<const char*, PointerEventType> pointerAttributes[] {
             { "onPointerEnter", PointerEventType::Enter },
             { "onPointerLeave", PointerEventType::Leave },
@@ -865,6 +1049,33 @@ namespace grvl {
         PopulateJavaScriptObject(jsObjectBuilder);
     }
 
+    template <Component::DragLimit limit>
+    duk_ret_t Component::JSGetDragLimitWrapper(duk_context* ctx)
+    {
+        duk_push_this(ctx);
+        duk_get_prop_string(ctx, -1, JSEngine::C_OBJECT_POINTER_KEY);
+        if(const auto* component = static_cast<Component*>(duk_to_pointer(ctx, -1))) {
+            duk_push_int(ctx, component->GetDragLimit(limit));
+            return 1;
+        }
+        return 0;
+    }
+
+    template <Component::DragLimit limit>
+    duk_ret_t Component::JSSetDragLimitWrapper(duk_context* ctx)
+    {
+        duk_push_this(ctx);
+        duk_get_prop_string(ctx, -1, JSEngine::C_OBJECT_POINTER_KEY);
+        if(auto* component = static_cast<Component*>(duk_to_pointer(ctx, -1))) {
+            if(duk_is_null_or_undefined(ctx, 0)) {
+                component->SetDragLimit(limit, std::nullopt);
+            } else {
+                component->SetDragLimit(limit, duk_to_int(ctx, 0));
+            }
+        }
+        return 0;
+    }
+
     void Component::PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder)
     {
         jsObjectBuilder.AddProperty("name", Component::JSGetIDWrapper);
@@ -879,6 +1090,11 @@ namespace grvl {
         jsObjectBuilder.AddProperty("activeBackgroundColor", Component::JSGetActiveBackgroundColorWrapper, Component::JSSetActiveBackgroundColorWrapper);
         jsObjectBuilder.AddProperty("borderColor", Component::JSGetBorderColorWrapper, Component::JSSetBorderColorWrapper);
         jsObjectBuilder.AddProperty("activeBorderColor", Component::JSGetActiveBorderColorWrapper, Component::JSSetActiveBorderColorWrapper);
+        jsObjectBuilder.AddProperty("draggable", Component::JSGetDraggableWrapper, Component::JSSetDraggableWrapper);
+        jsObjectBuilder.AddProperty("dragMinX", Component::JSGetDragLimitWrapper<DragLimit::MinX>, Component::JSSetDragLimitWrapper<DragLimit::MinX>);
+        jsObjectBuilder.AddProperty("dragMaxX", Component::JSGetDragLimitWrapper<DragLimit::MaxX>, Component::JSSetDragLimitWrapper<DragLimit::MaxX>);
+        jsObjectBuilder.AddProperty("dragMinY", Component::JSGetDragLimitWrapper<DragLimit::MinY>, Component::JSSetDragLimitWrapper<DragLimit::MinY>);
+        jsObjectBuilder.AddProperty("dragMaxY", Component::JSGetDragLimitWrapper<DragLimit::MaxY>, Component::JSSetDragLimitWrapper<DragLimit::MaxY>);
         jsObjectBuilder.AddProperty("elevation", Component::JSGetElevationWrapper, Component::JSSetElevationWrapper);
         jsObjectBuilder.AddProperty("shadowColor", Component::JSGetShadowColorWrapper, Component::JSSetShadowColorWrapper);
         jsObjectBuilder.AddProperty("visibility", Component::JSGetVisibleWrapper, Component::JSSetVisibleWrapper);

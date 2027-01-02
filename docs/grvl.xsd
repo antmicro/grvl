@@ -404,6 +404,14 @@
         <xs:attribute name="visible" type="xs:boolean" />
         <xs:attribute name="interactive" type="xs:boolean" />
         <xs:attribute name="blocksTouch" type="xs:boolean" />
+        <xs:attribute name="draggable" type="xs:boolean" />
+        <xs:attribute name="dragMinX" type="xs:integer" />
+        <xs:attribute name="dragMaxX" type="xs:integer" />
+        <xs:attribute name="dragMinY" type="xs:integer" />
+        <xs:attribute name="dragMaxY" type="xs:integer" />
+        <xs:attribute name="onDragStart" type="functionType" />
+        <xs:attribute name="onDrag" type="functionType" />
+        <xs:attribute name="onDragEnd" type="functionType" />
         <xs:attribute name="backgroundColor" type="colorType" />
         <xs:attribute name="activeBackgroundColor" type="colorType" />
         <xs:attribute name="foregroundColor" type="colorType" />
