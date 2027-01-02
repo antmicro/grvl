@@ -29,6 +29,7 @@ add_executable(tests
     component_order.cpp
     timers.cpp
     palette.cpp
+    font.cpp
 )
 
 target_link_libraries(tests PRIVATE grvl Catch2::Catch2WithMain)

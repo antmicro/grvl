@@ -96,9 +96,7 @@ namespace grvl {
                 width += GetKerning(prev_unicode, unicode.code);
             }
 
-            if(unicode.code != ' ') {
-                prev_unicode = unicode.code;
-            }
+            prev_unicode = unicode.code;
         }
 
         return width;

@@ -78,9 +78,7 @@ namespace grvl {
 
             x += glyph.advance;
 
-            if(unicode.code != ' ') {
-                prev_unicode = unicode.code;
-            }
+            prev_unicode = unicode.code;
         }
     }
 
