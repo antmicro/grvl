@@ -50,6 +50,9 @@ namespace grvl {
     /// * minValue                - minimal value (the one on the left) (default: 0)
     /// * maxValue                - maximal value (the one on the right) (default: 100)
     ///
+    /// * wheelStep               - change of the value for a step of the mouse wheel, up is more (default: 0, the slider
+    ///                             does not take the wheel)
+    ///
     /// * image                   - identifier of image content replacing standard scrolling element
     ///
     /// XML events:
@@ -106,6 +109,10 @@ namespace grvl {
             , PreviousValueUpdateTimestamp(Obj.PreviousValueUpdateTimestamp)
             , KeepBoundaries(Obj.KeepBoundaries)
             , ScaleType(Obj.ScaleType)
+            , WheelStep(Obj.WheelStep)
+            , division(Obj.division)
+            , step(Obj.step)
+            , SliderFont(Obj.SliderFont)
         {
             onValueChange.SetSenderPointer(this);
         }
@@ -128,6 +135,9 @@ namespace grvl {
         void SetMaxValue(float value);
         void SetValue(float value);
         void SetKeepBoundaries(bool value);
+        /// Sets how much the value changes for a step of the mouse wheel. By default 0, so that a slider in a scroll
+        /// view doesn't change when the view is scrolled over it. A slider with steps moves at least by one of them.
+        void SetWheelStep(float value);
         void SetSliderType(SliderScaleType type);
         void SetDivision(uint8_t value);
         void CalculateStep();
@@ -146,6 +156,9 @@ namespace grvl {
         /// @return Scroll bar's current position.
         float GetValue() const;
         bool GetKeepBoundaries() const;
+        float GetWheelStep() const { return WheelStep; }
+
+        bool ScrollByWheel(float deltaX, float deltaY) override;
 
         virtual void OnPress();
         virtual void OnRelease();
@@ -185,13 +198,16 @@ namespace grvl {
         bool KeepBoundaries { false };
 
         SliderScaleType ScaleType { SliderScaleType::CONTINUOUS };
+        float WheelStep { 0 };
+        // what was rotated, but is less than a step of the slider
+        float wheelRemainder { 0 };
         uint8_t division { 1 };
-        uint32_t step;
+        uint32_t step { 0 };
 
-        Font* SliderFont;
+        Font* SliderFont { nullptr };
 
-        float* limiters;
-        uint8_t NumberOfLimiters;
+        float* limiters { nullptr };
+        uint8_t NumberOfLimiters { 0 };
 
         DelOnCopy<RasterizerState> renderingState;
 

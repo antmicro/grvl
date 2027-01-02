@@ -20,6 +20,9 @@
 #include <grvl/render/Compositor.h>
 #include <grvl/render/RasterizerState.h>
 
+#include <algorithm>
+#include <cmath>
+
 // NOLINTBEGIN(readability-magic-numbers, bugprone-branch-clone, bugprone-integer-division)
 
 namespace grvl {
@@ -406,6 +409,10 @@ namespace grvl {
         Position = Obj.Position;
         Value = Obj.Value;
         ScaleType = Obj.ScaleType;
+        WheelStep = Obj.WheelStep;
+        division = Obj.division;
+        step = Obj.step;
+        SliderFont = Obj.SliderFont;
 
         onValueChange = Obj.onValueChange;
         onValueChange.SetSenderPointer(this);
@@ -480,6 +487,7 @@ namespace grvl {
             xml.Attribute("maxValue").ElseStyle().Parse<uint32_t>().GetOr(100));
 
         result->SetKeepBoundaries(xml.Attribute("keepBoundaries").ElseStyle().Parse<bool>().GetOr(false));
+        result->SetWheelStep(xml.Attribute("wheelStep").ElseStyle().Parse<float>().GetOr(0));
 
         SliderScaleType type = xml.Attribute("type").ElseStyle().ParseEnum(SLIDER_SCALE_TYPE_ENUM).GetOr(SliderScaleType::CONTINUOUS);
         if(type == SliderScaleType::DISCRETE) {
@@ -538,6 +546,44 @@ namespace grvl {
 
         InvalidateState();
         return Touch::TouchHandled;
+    }
+
+    void Slider::SetWheelStep(float value)
+    {
+        WheelStep = std::max(value, 0.0f);
+    }
+
+    bool Slider::ScrollByWheel(float deltaX, float deltaY)
+    {
+        if(WheelStep <= 0 || deltaY == 0 || MaxValue <= MinValue) {
+            return false;
+        }
+
+        float unit = 0;
+        if(ScaleType == SliderScaleType::DISCRETE) {
+            unit = step;
+        } else if(ScaleType == SliderScaleType::LIST) {
+            unit = 1;
+        }
+
+        float change = wheelRemainder - deltaY * std::max(WheelStep, unit);
+        wheelRemainder = 0;
+        if(unit > 0) {
+            // keep what is less than a step, or a slow move on a touchpad would do nothing
+            const float whole = std::trunc(change / unit) * unit;
+            wheelRemainder = change - whole;
+            change = whole;
+        }
+
+        const float value = std::clamp(Value + change, MinValue, MaxValue);
+        if(value != Value) {
+            SetValue(value);
+            ReportedValue = Value;
+            Manager::GetInstance().GetEventsQueueInstance().push(&onValueChange);
+        }
+
+        // also at the end of the range, where a view around the slider would start to scroll
+        return true;
     }
 
     float Slider::ValueToPosition(float value) const

@@ -101,6 +101,7 @@
                     <xs:attribute name="maxValue" type="xs:integer"/>
                     <xs:attribute name="minValue" type="xs:integer"/>
                     <xs:attribute name="keepBoundaries" type="xs:boolean"/>
+                    <xs:attribute name="wheelStep" type="xs:float"/>
                     <xs:attribute name="type">
                         <xs:simpleType>
                             <xs:restriction base="xs:string">

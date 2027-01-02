@@ -323,6 +323,7 @@ A `SwitchButton` with an indicator has neither:
 * maxValue
 * minValue
 * keepBoundaries
+* wheelStep - change of the value for a step of the mouse wheel, rotating it up gives more. By default 0: the slider does not take the wheel, so a view around it scrolls
 * type - Continuous (default), Discrete (divided into steps - see division), List (list indices)
 * division
 * font
