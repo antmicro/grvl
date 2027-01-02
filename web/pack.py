@@ -31,6 +31,9 @@ from pathlib import Path
 
 INCLUDE = re.compile(r"""<(?:xi:include\b[^>]*?\shref|script\b[^>]*?\ssrc)\s*=\s*["']([^"']+)["']""")
 
+# A path in a script, such as the src of a font
+ASSET = re.compile(r"""["']([^"'<>]+\.(?:ttf|gbf|png|jpe?g|gif|bmp)(?:\.gz)?)["']""", re.IGNORECASE)
+
 
 def encode(data):
     return base64.b64encode(gzip.compress(data, mtime=0)).decode()
@@ -82,6 +85,10 @@ def pack(page):
         return "<style>\n" + (page.parent / path).read_text(encoding="utf-8") + "</style>"
 
     html = re.sub(r"""<script src="([^"]+)"></script>""", script, html)
+    for path in ASSET.findall(html):
+        file = page.parent / path
+        if is_local(path) and file.is_file():
+            files.setdefault(Path(os.path.normpath(path)).as_posix(), encode(file.read_bytes()))
     html = re.sub(r"""<link rel="stylesheet" href="([^":]+)">""", style, html)
     if "@files@" not in html:
         raise SystemExit(f"{page}: no <script src=\".../grvl.js\"></script>")

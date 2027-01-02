@@ -50,8 +50,11 @@ python3 web/pack.py my-gui/index.html my-gui.html
 ```
 
 The page must load `grvl.js` with `<script src="...">`, and `grvl.wasm` must be next to `grvl.js`.
-The script packs the files that are in the directory of the page, and the files that the XML includes from other directories.
-It does not find an image or a font that a page gets from another directory.
+The script packs:
+
+* the files that are in the directory of the page
+* the files that the XML includes from other directories
+* fonts and images from other directories, if their paths are text in a script of the page and are relative to the page, e.g. `src: "../fonts/Roboto.ttf"`
 
 ## grvl.run(options)
 
