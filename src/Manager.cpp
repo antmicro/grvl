@@ -805,7 +805,7 @@ namespace grvl {
             }
         }
 
-        if(keyboard && keyboard->HasAutoPopoup()) {
+        if(destinationInput && keyboard && keyboard->HasAutoPopoup()) {
             ShowKeyboard();
         }
     }
@@ -861,9 +861,12 @@ namespace grvl {
     void Manager::ShowPopup()
     {
         if(CurrentPopup) {
-            ActiveScreen->ClearTouch();
             CurrentPopup->Show();
-            Draw();
+            // there is none yet when autoFocus shows the keyboard on the first screen
+            if(ActiveScreen) {
+                ActiveScreen->ClearTouch();
+                Draw();
+            }
         }
     }
 
@@ -929,7 +932,7 @@ namespace grvl {
     }
     bool Manager::IsPopupVisible()
     {
-        return CurrentPopup->IsVisible();
+        return CurrentPopup && CurrentPopup->IsVisible();
     }
 
     Manager& Manager::SetScrollingDuration(uint32_t milliseconds)

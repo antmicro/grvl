@@ -100,3 +100,19 @@ TEST_CASE("TextInput autoFocus: clone carries the flag", "[component][autofocus]
     REQUIRE(copy->IsAutoFocus());
     delete copy;
 }
+
+TEST_CASE("TextInput autoFocus: shows the keyboard on the first screen", "[component][autofocus]")
+{
+    Manager& manager = Build(R"(<doc><keyboard id="keyboard" width="120" height="20"/>)" + Screen("home", R"(autoFocus="true")") + "</doc>");
+
+    REQUIRE(manager.GetActiveInput() != nullptr);
+    REQUIRE(manager.IsPopupVisible());
+}
+
+TEST_CASE("TextInput focus: removing it does not show the keyboard", "[component][autofocus]")
+{
+    Manager& manager = Build(R"(<doc><keyboard id="keyboard" width="120" height="20"/>)" + Screen("home", "") + "</doc>");
+
+    manager.SetActiveInput(nullptr);
+    REQUIRE_FALSE(manager.IsPopupVisible());
+}
