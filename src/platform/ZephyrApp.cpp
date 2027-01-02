@@ -159,6 +159,7 @@ namespace grvl {
         auto compositor = std::make_unique<SoftwareCompositor>(width, height, format);
         compositor->SetRotation(sideways);
         Manager::Initialize(width, height, std::move(compositor));
+        Manager::GetInstance().SetIdleThrottle(true);
         return true;
     }
 
