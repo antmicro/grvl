@@ -222,7 +222,7 @@ namespace grvl {
             return;
         }
 
-        Log(INFO, "Loading baked font %s (height %dpx), %ld glyphs, %ld kernings", path, height, entry_count, kerning_count);
+        Log(INFO, "Loading baked font %s (height %dpx), %lld glyphs, %lld kernings", path, height, static_cast<long long>(entry_count), static_cast<long long>(kerning_count));
 
         for(int64_t i = 0; i < entry_count; i++) {
 
@@ -261,7 +261,7 @@ namespace grvl {
             kernings[key] = BigEndian32(kerning.horizontal);
         }
 
-        Log(INFO, "Loaded font file %s (%d kerning entries, %d glyphs)", path, kerning_count, entry_count);
+        Log(INFO, "Loaded font file %s (%lld kerning entries, %lld glyphs)", path, static_cast<long long>(kerning_count), static_cast<long long>(entry_count));
     }
 
     Glyph GrvlBakedFont::GetGlyph(uint32_t unicode)

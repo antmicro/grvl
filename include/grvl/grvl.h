@@ -17,6 +17,7 @@
 #ifndef GRVL_GRVL_H_
 #define GRVL_GRVL_H_
 
+#include <alloca.h>
 #include <grvl/Blitter.h>
 #include <grvl/Format.h>
 #include <grvl/Log.h>
