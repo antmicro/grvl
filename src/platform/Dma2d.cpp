@@ -13,7 +13,6 @@
 LOG_MODULE_REGISTER(dma2d, LOG_LEVEL_INF);
 
 static DMA2D_HandleTypeDef hal_dma2d;
-static bool dma_in_progress = true;
 static int cluts[2] = { 0 };
 
 static void Dma2dInitClut(int layer, int length)
@@ -71,16 +70,12 @@ static int Dma2dGetClutSize(grvl::Format format)
     return 0;
 }
 
-static void Dma2dWaitIdle(const char* where)
+// Everything waits for its transfer: after it the CPU draws on the same memory, reads it or frees it
+static void Dma2dFinish(const char* where)
 {
-    if(dma_in_progress) {
-        if(HAL_DMA2D_PollForTransfer(&hal_dma2d, 100) != HAL_OK) {
-            LOG_ERR("WaitIdle: DMA transfer timeout in %s (err %d)", where, HAL_DMA2D_GetError(&hal_dma2d));
-            return;
-        }
+    if(HAL_DMA2D_PollForTransfer(&hal_dma2d, 100) != HAL_OK) {
+        LOG_ERR("%s: DMA transfer timeout (err %d)", where, HAL_DMA2D_GetError(&hal_dma2d));
     }
-
-    dma_in_progress = false;
 }
 
 static void Dma2dBlit(uintptr_t fg_mem, uintptr_t bg_mem, uintptr_t out_mem,
@@ -110,8 +105,6 @@ static void Dma2dBlit(uintptr_t fg_mem, uintptr_t bg_mem, uintptr_t out_mem,
         .InputAlpha = fnt_color,
     };
 
-    Dma2dWaitIdle("DmaBlit");
-
     Dma2dInitClut(0, Dma2dGetClutSize(bg_fmt));
     Dma2dInitClut(1, Dma2dGetClutSize(fg_fmt));
 
@@ -136,7 +129,7 @@ static void Dma2dBlit(uintptr_t fg_mem, uintptr_t bg_mem, uintptr_t out_mem,
         return;
     }
 
-    dma_in_progress = true;
+    Dma2dFinish("DmaBlit");
 }
 
 static void Dma2dFill(uintptr_t out_mem, uint32_t width, uint32_t height, uint32_t off, uint32_t col, grvl::Format fmt)
@@ -149,8 +142,6 @@ static void Dma2dFill(uintptr_t out_mem, uint32_t width, uint32_t height, uint32
         .OutputOffset = off,
     };
 
-    Dma2dWaitIdle("DmaFill");
-
     if((rc = HAL_DMA2D_Init(&hal_dma2d)) != HAL_OK) {
         LOG_ERR("DmaFill: Failed to initialize DMA transfer (err=%d)", HAL_DMA2D_GetError(&hal_dma2d));
         return;
@@ -161,7 +152,7 @@ static void Dma2dFill(uintptr_t out_mem, uint32_t width, uint32_t height, uint32
         return;
     }
 
-    dma_in_progress = true;
+    Dma2dFinish("DmaFill");
 }
 
 namespace grvl {
