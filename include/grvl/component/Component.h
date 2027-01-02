@@ -533,6 +533,9 @@ namespace grvl {
         virtual void DrawShadow(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY);
 
         virtual void DrawBorderIfNecessary(Painter& painter, int32_t StartX, int32_t StartY, int32_t BorderWidth, int32_t BorderHeight);
+        /// @return If DrawBorderIfNecessary() draws something.
+        bool IsBorderVisible() const;
+
         /// @return Color DrawBorderIfNecessary() draws the border in, for the current state.
         virtual uint32_t GetBorderRenderColor() const;
 

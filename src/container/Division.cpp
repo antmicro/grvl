@@ -14,6 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+#include <grvl/Blitter.h>
 #include <grvl/Manager.h>
 #include <grvl/container/Division.h>
 #include <grvl/render/Compositor.h>
@@ -68,10 +69,16 @@ namespace grvl {
     {
         Component::InvalidateState();
         bgRastState = nullptr;
+        bgParts = nullptr;
     }
 
     void Division::DrawBackgroundItems(Compositor& compositor, int32_t RenderX, int32_t RenderY)
     {
+        if(bgParts != nullptr) {
+            DrawBackgroundParts(compositor, RenderX, RenderY);
+            return;
+        }
+
         if(bgRastState != nullptr) {
             bgRastState->SetPosition(RenderX, RenderY);
             compositor.Enqueue(*bgRastState);
@@ -85,22 +92,89 @@ namespace grvl {
             compositor.Enqueue(*bgRastState);
         } else if(BorderType != BorderTypeBits::NONE) {
             // The background is more complex than just a chunk of color.
-            // TODO: This part is optimizable, we don't really need to save every byte of the center
-            // of the background rectangle.
-            bgRastState = compositor.CreateState(
-                RenderX, RenderY, Width, Height, Format::ARGB8888);
-
-            if((BackgroundColor & 0xFF000000u) != 0 && BorderArcRadius > 0) {
-                bgRastState->GetRasterizer().FillRoundRectangle(
-                    0, 0, Width, Height, BackgroundColor, BorderArcRadius);
-            } else if((BackgroundColor & 0xFF000000u) != 0) {
-                bgRastState->GetRasterizer().FillRectangle(
-                    0, 0, Width, Height, BackgroundColor);
+            CreateBackgroundParts(compositor);
+            if(bgParts != nullptr) {
+                DrawBackgroundParts(compositor, RenderX, RenderY);
+                return;
             }
-
-            DrawBorderIfNecessary(bgRastState->GetRasterizer(), 0, 0, Width, Height);
+            bgRastState = CreateBackgroundPicture(compositor, Height);
+            bgRastState->SetPosition(RenderX, RenderY);
             compositor.Enqueue(*bgRastState);
         }
+    }
+
+    std::unique_ptr<RasterizerState> Division::CreateBackgroundPicture(Compositor& compositor, int32_t height)
+    {
+        std::unique_ptr<RasterizerState> picture = compositor.CreateState(0, 0, Width, height, Format::ARGB8888);
+
+        if((BackgroundColor & 0xFF000000u) != 0 && BorderArcRadius > 0) {
+            picture->GetRasterizer().FillRoundRectangle(0, 0, Width, height, BackgroundColor, BorderArcRadius);
+        } else if((BackgroundColor & 0xFF000000u) != 0) {
+            picture->GetRasterizer().FillRectangle(0, 0, Width, height, BackgroundColor);
+        }
+
+        DrawBorderIfNecessary(picture->GetRasterizer(), 0, 0, Width, height);
+        return picture;
+    }
+
+    void Division::CreateBackgroundParts(Compositor& compositor)
+    {
+        // the arcs of an opaque border end one line below the corners
+        const int32_t endHeight = BorderArcRadius + 1;
+        const int32_t pictureHeight = 2 * endHeight + 1;
+        // With less height the two pictures need as much memory as one of all of it
+        if(BorderType != BorderTypeBits::BOX || Width < 2 * endHeight + 1 || Height <= 2 * pictureHeight) {
+            return;
+        }
+        // Here a few pixels of the corners depend on the height, by rounding
+        if(BorderArcRadius > 0 && IsBorderVisible() && IsColorOpaque(GetBorderRenderColor())
+           && !IsColorOpaque(BackgroundColor) && !IsColorTransparent(BackgroundColor)) {
+            return;
+        }
+
+        bgParts = std::make_unique<BackgroundParts>();
+        bgParts->endHeight = endHeight;
+        bgParts->pictureHeight = pictureHeight;
+        bgParts->top = CreateBackgroundPicture(compositor, pictureHeight);
+        bgParts->bottom = CreateBackgroundPicture(compositor, pictureHeight);
+
+        const int32_t middleHeight = Height - 2 * endHeight;
+        const int32_t border = IsBorderVisible() ? 1 : 0;
+        if(!IsColorTransparent(BackgroundColor)) {
+            bgParts->fill = compositor.CreateState(0, 0, Width - 2 * border, middleHeight, BackgroundColor);
+        }
+        if(border) {
+            const uint32_t color = IsColorTransparent(BackgroundColor) ? GetBorderRenderColor() : Blend(BackgroundColor, GetBorderRenderColor());
+            bgParts->left = compositor.CreateState(0, 0, 1, middleHeight, color);
+            bgParts->right = compositor.CreateState(0, 0, 1, middleHeight, color);
+        }
+    }
+
+    void Division::DrawBackgroundParts(Compositor& compositor, int32_t RenderX, int32_t RenderY)
+    {
+        const int32_t endHeight = bgParts->endHeight;
+        const int32_t bottomY = RenderY + Height - endHeight;
+
+        compositor.EnqueueDrawingBound({ RenderX, RenderY, RenderX + Width, RenderY + endHeight });
+        bgParts->top->SetPosition(RenderX, RenderY);
+        compositor.Enqueue(*bgParts->top);
+        compositor.EnqueueDrawingBoundPop();
+
+        if(bgParts->fill != nullptr) {
+            bgParts->fill->SetPosition(RenderX + (bgParts->left != nullptr ? 1 : 0), RenderY + endHeight);
+            compositor.Enqueue(*bgParts->fill);
+        }
+        if(bgParts->left != nullptr) {
+            bgParts->left->SetPosition(RenderX, RenderY + endHeight);
+            compositor.Enqueue(*bgParts->left);
+            bgParts->right->SetPosition(RenderX + Width - 1, RenderY + endHeight);
+            compositor.Enqueue(*bgParts->right);
+        }
+
+        compositor.EnqueueDrawingBound({ RenderX, bottomY, RenderX + Width, RenderY + Height });
+        bgParts->bottom->SetPosition(RenderX, RenderY + Height - bgParts->pictureHeight);
+        compositor.Enqueue(*bgParts->bottom);
+        compositor.EnqueueDrawingBoundPop();
     }
 
     void Division::DrawChildrenComponents(Compositor& compositor, int32_t RenderX, int32_t RenderY)

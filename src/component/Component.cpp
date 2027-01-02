@@ -1354,12 +1354,12 @@ namespace grvl {
         return 0;
     }
 
-    void Component::DrawBorderIfNecessary(Painter& painter, int32_t StartX, int32_t StartY, int32_t BorderWidth, int32_t BorderHeight)
+    bool Component::IsBorderVisible() const
     {
         const uint32_t color = GetBorderRenderColor();
 
         if(BorderType == BorderTypeBits::NONE || IsColorTransparent(color)) {
-            return;
+            return false;
         }
 
         // A border has the color of the background if it is given none. Over a translucent background that would be
@@ -1367,8 +1367,17 @@ namespace grvl {
         if(!IsColorOpaque(color)
            && ((color == BorderColor && color == BackgroundColor)
                || (color == ActiveBorderColor && color == ActiveBackgroundColor))) {
+            return false;
+        }
+        return true;
+    }
+
+    void Component::DrawBorderIfNecessary(Painter& painter, int32_t StartX, int32_t StartY, int32_t BorderWidth, int32_t BorderHeight)
+    {
+        if(!IsBorderVisible()) {
             return;
         }
+        const uint32_t color = GetBorderRenderColor();
 
         switch(BorderType) {
             case BorderTypeBits::BOX: {

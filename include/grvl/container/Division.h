@@ -48,6 +48,19 @@ namespace grvl {
     private:
         DelOnCopy<RasterizerState> bgRastState;
 
+        /// A tall box in parts: its middle has only two colors, thus it does not need a picture of all of it.
+        struct BackgroundParts {
+            DelOnCopy<RasterizerState> top, bottom, fill, left, right;
+            /// Height of the top and the bottom part, the rest is the middle
+            int32_t endHeight { 0 };
+            /// Height of the pictures of the ends: both ends, and a line of the middle
+            int32_t pictureHeight { 0 };
+        };
+        DelOnCopy<BackgroundParts> bgParts;
+
+        void CreateBackgroundParts(Compositor& compositor);
+        void DrawBackgroundParts(Compositor& compositor, int32_t RenderX, int32_t RenderY);
+        std::unique_ptr<RasterizerState> CreateBackgroundPicture(Compositor& compositor, int32_t height);
         void DrawBackgroundItems(Compositor& compositor, int32_t RenderX, int32_t RenderY);
         void DrawChildrenComponents(Compositor& compositor, int32_t RenderX, int32_t RenderY);
         void DrawChildComponent(Component* component, Compositor& compositor, int32_t RenderX, int32_t RenderY);
