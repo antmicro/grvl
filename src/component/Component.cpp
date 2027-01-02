@@ -166,6 +166,7 @@ namespace grvl {
 
     Component::~Component()
     {
+        StopMoving();
         if(colorBindings) {
             Manager::ForgetBoundComponent(this);
         }
@@ -219,6 +220,7 @@ namespace grvl {
 
     void Component::SetPosition(int32_t x, int32_t y)
     {
+        StopMoving();
         if(X != x || Y != y) {
             X = x;
             Y = y;
@@ -227,11 +229,13 @@ namespace grvl {
     }
     void Component::SetX(int32_t x)
     {
+        StopMoving();
         X = x;
     }
 
     void Component::SetY(int32_t y)
     {
+        StopMoving();
         Y = y;
     }
 
@@ -883,6 +887,7 @@ namespace grvl {
         jsObjectBuilder.AttachMemberFunction("FadeIn", Component::JSFadeInWrapper, 3);
         jsObjectBuilder.AttachMemberFunction("FadeOut", Component::JSFadeOutWrapper, 3);
         jsObjectBuilder.AttachMemberFunction("FadeTo", Component::JSFadeToWrapper, 4);
+        jsObjectBuilder.AttachMemberFunction("MoveTo", Component::JSMoveToWrapper, 5);
         jsObjectBuilder.AttachMemberFunction("BringToFront", Component::JSBringToFrontWrapper);
         jsObjectBuilder.AttachMemberFunction("SendToBack", Component::JSSendToBackWrapper);
         jsObjectBuilder.AttachMemberFunction("Clone", Component::JSCloneWrapper);
@@ -916,13 +921,58 @@ namespace grvl {
         FadeTo(0.0f, milliseconds, onEnd, delay);
     }
 
+    /// The components that are moving. Never destroyed, as components can be after it.
+    static std::vector<Component*>& MovingComponents()
+    {
+        static auto* components = new std::vector<Component*>();
+        return *components;
+    }
+
+    void Component::MoveTo(int32_t x, int32_t y, uint32_t milliseconds, const Event& onEnd, uint32_t delay)
+    {
+        StopMoving();
+        if(!movement) {
+            movement = std::make_unique<Movement>();
+        }
+        movement->startX = X;
+        movement->startY = Y;
+        movement->targetX = x;
+        movement->targetY = y;
+        movement->progress.Set(0.0f);
+        movement->progress.To(1.0f, milliseconds, onEnd, delay, this);
+        MovingComponents().push_back(this);
+    }
+
+    void Component::StopMoving()
+    {
+        if(!movement) {
+            return;
+        }
+        movement->progress.Set(1.0f);
+        auto& components = MovingComponents();
+        components.erase(std::remove(components.begin(), components.end(), this), components.end());
+    }
+
+    void Component::UpdateMovements()
+    {
+        auto& components = MovingComponents();
+        const auto isOver = [](Component* component) {
+            const Movement& movement = *component->movement;
+            const float progress = movement.progress.Get();
+            component->X = movement.startX + static_cast<int32_t>(std::lround((movement.targetX - movement.startX) * progress));
+            component->Y = movement.startY + static_cast<int32_t>(std::lround((movement.targetY - movement.startY) * progress));
+            return !movement.progress.IsRunning();
+        };
+        components.erase(std::remove_if(components.begin(), components.end(), isOver), components.end());
+    }
+
     void Component::Render(Compositor& compositor, int32_t ParentRenderX, int32_t ParentRenderY)
     {
         if(!Visible) {
             return;
         }
 
-        if(opacity.IsRunning()) {
+        if(opacity.IsRunning() || IsMoving()) {
             compositor.InhibitInactivityThrottling();
         }
 
@@ -953,32 +1003,44 @@ namespace grvl {
         }
     }
 
-    // JS: FadeIn(milliseconds[, onEnd][, delay]), FadeOut(milliseconds[,
-    // onEnd][, delay]) and FadeTo(opacity, milliseconds[, onEnd][, delay]),
-    // onEnd is the name of a function called with the component once the fade
-    // is over (can be left out, or be null or undefined), delay the time in
-    // milliseconds before the fade starts
+    // The last arguments of the JS methods that animate something: milliseconds[, onEnd][, delay]. onEnd is the name
+    // of a function called with the component once the animation is over (can be left out, or be null or undefined),
+    // delay the time in milliseconds before it starts
+    struct AnimationArguments {
+        uint32_t milliseconds { 0 };
+        Event onEnd {};
+        uint32_t delay { 0 };
+    };
+
+    static AnimationArguments GetAnimationArguments(duk_context* ctx, duk_idx_t arg)
+    {
+        AnimationArguments result;
+        result.milliseconds = duk_to_uint32(ctx, arg++);
+        if(duk_is_string(ctx, arg)) {
+            result.onEnd = Manager::GetInstance().GetOrCreateCallback(duk_get_string(ctx, arg), {});
+            arg++;
+        } else if(duk_is_null_or_undefined(ctx, arg) && duk_is_number(ctx, arg + 1)) {
+            arg++;
+        }
+        result.delay = duk_is_number(ctx, arg) ? duk_to_uint32(ctx, arg) : 0;
+        return result;
+    }
+
+    // JS: FadeIn(milliseconds[, onEnd][, delay]), FadeOut(milliseconds[, onEnd][, delay]) and
+    // FadeTo(opacity, milliseconds[, onEnd][, delay])
     static duk_ret_t JSFade(duk_context* ctx, bool hasTarget, float target)
     {
         duk_idx_t arg = 0;
         if(hasTarget) {
             target = duk_to_number(ctx, arg++);
         }
-        const uint32_t milliseconds = duk_to_uint32(ctx, arg++);
-        Event onEnd {};
-        if(duk_is_string(ctx, arg)) {
-            onEnd = Manager::GetInstance().GetOrCreateCallback(duk_get_string(ctx, arg), {});
-            arg++;
-        } else if(duk_is_null_or_undefined(ctx, arg) && duk_is_number(ctx, arg + 1)) {
-            arg++;
-        }
-        const uint32_t delay = duk_is_number(ctx, arg) ? duk_to_uint32(ctx, arg) : 0;
+        const AnimationArguments animation = GetAnimationArguments(ctx, arg);
 
         duk_push_this(ctx);
         duk_get_prop_string(ctx, -1, JSEngine::C_OBJECT_POINTER_KEY);
         Component* component = static_cast<Component*>(duk_to_pointer(ctx, -1));
         if(component) {
-            component->FadeTo(target, milliseconds, onEnd, delay);
+            component->FadeTo(target, animation.milliseconds, animation.onEnd, animation.delay);
         }
 
         return 0;
@@ -997,6 +1059,22 @@ namespace grvl {
     duk_ret_t Component::JSFadeToWrapper(duk_context* ctx)
     {
         return JSFade(ctx, true, 0.0f);
+    }
+
+    // JS: MoveTo(x, y, milliseconds[, onEnd][, delay])
+    duk_ret_t Component::JSMoveToWrapper(duk_context* ctx)
+    {
+        const int32_t x = duk_to_int(ctx, 0);
+        const int32_t y = duk_to_int(ctx, 1);
+        const AnimationArguments animation = GetAnimationArguments(ctx, 2);
+
+        duk_push_this(ctx);
+        duk_get_prop_string(ctx, -1, JSEngine::C_OBJECT_POINTER_KEY);
+        if(auto* component = static_cast<Component*>(duk_to_pointer(ctx, -1))) {
+            component->MoveTo(x, y, animation.milliseconds, animation.onEnd, animation.delay);
+        }
+
+        return 0;
     }
 
     duk_ret_t Component::JSCloneWrapper(duk_context* ctx)

@@ -33,6 +33,7 @@ add_executable(tests
     shadow.cpp
     ripple.cpp
     border.cpp
+    move.cpp
 )
 
 target_link_libraries(tests PRIVATE grvl Catch2::Catch2WithMain)

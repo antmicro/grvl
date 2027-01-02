@@ -215,3 +215,22 @@ GetElementById("box").FadeIn(250, 100);
 ```
 
 In this example, the animation starts after 100 milliseconds and lasts 250 milliseconds.
+
+### Move animations
+
+`MoveTo(x, y, milliseconds[, onEnd][, delay])` moves a component from where it is to another position. The last arguments are those of the fades.
+
+The properties `x` and `y` change during the move, so the component gets touches where it is seen. Assigning one of them stops the move, and a new move replaces the current one. Like `x` and `y`, it is for containers that place their children by position, such as `Division` and `customView`.
+
+A panel that slides in from below while it fades:
+
+``` javascript
+function ShowPanel() {
+    var panel = GetElementById("panel");
+    panel.visibility = true;
+    panel.opacity = 0;
+    panel.y = 120;
+    panel.FadeIn(200);
+    panel.MoveTo(panel.x, 100, 200);
+}
+```

@@ -2018,6 +2018,7 @@ namespace grvl {
         // end the transitions (e.g. fades) that are over, queuing their end
         // events
         Transition::UpdateAll();
+        Component::UpdateMovements();
 
         // what is under a pointer that doesn't move can change too, e.g. when a popup opens
         if(pointerPresent || !hoverPath.empty()) {

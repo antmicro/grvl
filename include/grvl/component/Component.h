@@ -350,6 +350,20 @@ namespace grvl {
 
         bool IsFading() const { return opacity.IsRunning(); }
 
+        /// Gradually moves the component from its current position to the given one, replacing any move in progress.
+        ///
+        /// @remark
+        /// The position itself changes, so the component gets touches where it is seen. Setting the position stops
+        /// the move. For containers that place their children by x and y.
+        ///
+        /// @param x, y Position at the end.
+        /// @param milliseconds Duration of the move, 0 sets the position in the next iteration of the main loop.
+        /// @param onEnd Event triggered once the move is over (not when it is replaced by another one or stopped).
+        /// @param delay Time in milliseconds before the move starts.
+        void MoveTo(int32_t x, int32_t y, uint32_t milliseconds, const Event& onEnd = {}, uint32_t delay = 0);
+
+        bool IsMoving() const { return movement && movement->progress.IsRunning(); }
+
         void AddMetadata(std::string key, std::string value);
         const char* GetMetadata(const char* key);
 
@@ -413,6 +427,7 @@ namespace grvl {
         static duk_ret_t JSFadeInWrapper(duk_context* ctx);
         static duk_ret_t JSFadeOutWrapper(duk_context* ctx);
         static duk_ret_t JSFadeToWrapper(duk_context* ctx);
+        static duk_ret_t JSMoveToWrapper(duk_context* ctx);
 
         /// Binds a color if the value is "@<name>", otherwise unbinds it.
         bool BindColorFromJS(const char* property, const char* value);
@@ -519,6 +534,19 @@ namespace grvl {
             std::string color;
         };
 
+        /// A move in progress, see MoveTo().
+        struct Movement {
+            int32_t startX { 0 };
+            int32_t startY { 0 };
+            int32_t targetX { 0 };
+            int32_t targetY { 0 };
+            Transition progress { 0.0f, Transition::EaseOut };
+        };
+
+        void StopMoving();
+        /// Sets the positions of the components that are moving, called by the Manager on every main loop iteration.
+        static void UpdateMovements();
+
         void BindColorsFromXML(XmlElement xml);
         void CopyColorBindings(const Component& other);
         void ApplyPalette();
@@ -528,6 +556,7 @@ namespace grvl {
 
         // Most components have none of these, so they only pay for a pointer
         std::unique_ptr<Shadow> shadow {};
+        std::unique_ptr<Movement> movement {};
         std::unique_ptr<PointerEvents> pointerEvents {};
         std::unique_ptr<std::vector<ColorBinding>> colorBindings {};
         Container* parent { nullptr };
