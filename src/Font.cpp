@@ -258,6 +258,7 @@ namespace grvl {
         }
 
         m_info = info;
+        m_kerning = GposKerning(data(), size(), info->gpos);
         Log(INFO, "Loaded font file %s (%ld bytes)", path, size());
     }
 
@@ -288,6 +289,14 @@ namespace grvl {
     ::stbtt_fontinfo* TrueTypeData::info() const
     {
         return m_info;
+    }
+
+    int TrueTypeData::GetKernAdvance(int leftGlyph, int rightGlyph) const
+    {
+        if(!m_kerning.IsEmpty()) {
+            return m_kerning.GetAdvance(leftGlyph, rightGlyph);
+        }
+        return m_info->kern ? stbtt__GetGlyphKernInfoAdvance(m_info, leftGlyph, rightGlyph) : 0;
     }
 
     /*
@@ -357,10 +366,10 @@ namespace grvl {
         constexpr uint32_t code_mask = 0x1fffff; // all Unicode codepoints fit in 21 bits
 
         if constexpr(size == 0) {
-            return round(scale * stbtt_GetCodepointKernAdvance(ttf->info(), leftCode, rightCode));
+            return ComputeKerning(leftCode, rightCode);
         } else {
             if((leftCode | rightCode) & ~code_mask) {
-                return round(scale * stbtt_GetCodepointKernAdvance(ttf->info(), leftCode, rightCode));
+                return ComputeKerning(leftCode, rightCode);
             }
 
             const uint64_t tag = (uint64_t(1) << 50) | (uint64_t(leftCode) << 29) | (uint64_t(rightCode) << 8);
@@ -371,10 +380,16 @@ namespace grvl {
                 return static_cast<int8_t>(entry & 0xff);
             }
 
-            const int8_t kerning = round(scale * stbtt_GetCodepointKernAdvance(ttf->info(), leftCode, rightCode));
+            const int8_t kerning = ComputeKerning(leftCode, rightCode);
             kerning_cache[slot] = tag | static_cast<uint8_t>(kerning);
             return kerning;
         }
+    }
+
+    int8_t TrueTypeFont::ComputeKerning(uint32_t leftCode, uint32_t rightCode) const
+    {
+        const auto* info = ttf->info();
+        return round(scale * ttf->GetKernAdvance(stbtt_FindGlyphIndex(info, leftCode), stbtt_FindGlyphIndex(info, rightCode)));
     }
 
     float TrueTypeFont::GetCodepointAdvance(int unicode, float scale) const
@@ -447,7 +462,7 @@ namespace grvl {
         for(Character prev : characters) {
             for(Character next : characters) {
 
-                int points = stbtt_GetGlyphKernAdvance(ttf->info(), prev.index, next.index);
+                int points = ttf->GetKernAdvance(prev.index, next.index);
                 int advance = round(scale * points);
 
                 if(advance == 0) {

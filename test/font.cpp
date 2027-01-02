@@ -23,11 +23,15 @@
 #include <grvl/Manager.h>
 #include <grvl/component/Label.h>
 #include <grvl/grvl.h>
+#include <grvl/impl/GposKerning.h>
 #include <grvl/render/SoftwareCompositor.h>
 
 #include <array>
 #include <cstdint>
+#include <fstream>
+#include <iterator>
 #include <memory>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -200,4 +204,67 @@ TEST_CASE("Line height of a label", "[font][label]")
 
     REQUIRE(JSEngine::EvaluateExpression("GetElementById('set').lineHeight = 0", result, error));
     CHECK(baselines("set") == baselines("default"));
+}
+
+TEST_CASE("Kerning of a TrueType font", "[font]")
+{
+    gui_callbacks_t callbacks {};
+    grvl::grvl::Init(&callbacks);
+
+    // Inter has all of its kerning behind lookups of the Extension type
+    const auto data = std::make_shared<TrueTypeData>(GRVL_TEST_TTF);
+    TrueTypeFont font { data, 100, FontSizeUnit::Em };
+
+    // what HarfBuzz gives
+    CHECK(font.GetKerning('A', 'V') == -7);
+    CHECK(font.GetKerning('T', 'o') == -8);
+    CHECK(font.GetKerning('L', 'T') == -10);
+    CHECK(font.GetKerning('P', '.') == -3);
+    CHECK(font.GetKerning('T', 'y') == -6);
+    CHECK(font.GetKerning('r', 't') == 2);
+    CHECK(font.GetKerning('H', 'H') == 0);
+    CHECK(font.GetKerning(' ', ' ') == 0);
+}
+
+TEST_CASE("Kerning of a damaged font", "[font]")
+{
+    std::ifstream file { GRVL_TEST_TTF, std::ios::binary };
+    std::vector<uint8_t> font { std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>() };
+
+    size_t gpos = 0;
+    for(size_t record = 12; gpos == 0; record += 16) {
+        if(std::string(font.begin() + record, font.begin() + record + 4) == "GPOS") {
+            gpos = font[record + 8] << 24 | font[record + 9] << 16 | font[record + 10] << 8 | font[record + 11];
+        }
+    }
+    REQUIRE(!GposKerning(font.data(), font.size(), gpos).IsEmpty());
+    REQUIRE(GposKerning(font.data(), font.size(), 0).IsEmpty());
+
+    // The sanitizers see a read past the end, as the vector has the exact size
+    SECTION("Cut off")
+    {
+        for(size_t length : { 0, 1, 3, 9, 11, 60, 200, 1000, 5000, 20000 }) {
+            const std::vector<uint8_t> part { font.begin(), font.begin() + gpos + length };
+            const GposKerning kerning { part.data(), part.size(), gpos };
+            for(uint32_t glyph = 0; glyph < 300; glyph++) {
+                kerning.GetAdvance(glyph, 299 - glyph);
+            }
+        }
+    }
+
+    SECTION("Random bytes")
+    {
+        std::minstd_rand random { 1 };
+        for(int i = 0; i < 200; i++) {
+            std::vector<uint8_t> part { font.begin() + gpos, font.begin() + gpos + 4000 };
+            part.insert(part.begin(), 2, 0); // an offset of 0 is for no table
+            for(int j = 0; j < 20; j++) {
+                part[4 + random() % (i % 2 ? 300 : 3900)] = random();
+            }
+            const GposKerning kerning { part.data(), part.size(), 2 };
+            for(uint32_t glyph = 0; glyph < 300; glyph += 7) {
+                kerning.GetAdvance(glyph, 299 - glyph);
+            }
+        }
+    }
 }

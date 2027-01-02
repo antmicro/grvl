@@ -17,6 +17,8 @@
 #ifndef GRVL_Font_H_
 #define GRVL_Font_H_
 
+#include <grvl/impl/GposKerning.h>
+
 #include <array>
 #include <memory>
 #include <stdint.h>
@@ -111,10 +113,14 @@ namespace grvl {
         /// Get STB FreeType font handle
         ::stbtt_fontinfo* info() const;
 
+        /// Kerning between two glyphs (not codepoints), in font units
+        int GetKernAdvance(int leftGlyph, int rightGlyph) const;
+
     private:
         std::vector<char> m_buffer;
         std::string m_path;
         ::stbtt_fontinfo* m_info;
+        GposKerning m_kerning;
     };
 
     /// What the size of a TrueTypeFont measures
@@ -151,6 +157,7 @@ namespace grvl {
         int8_t GetKerning(uint32_t leftCode, uint32_t rightCode) const override;
 
     private:
+        int8_t ComputeKerning(uint32_t leftCode, uint32_t rightCode) const;
         float GetCodepointAdvance(int unicode, float scale) const;
 
         std::shared_ptr<const TrueTypeData> ttf;
