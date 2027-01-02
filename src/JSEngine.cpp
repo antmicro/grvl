@@ -21,9 +21,6 @@
 
 #include <algorithm>
 #include <duktape.h>
-#include <filesystem>
-#include <fstream>
-#include <iostream>
 #include <iterator>
 #include <vector>
 

@@ -27,8 +27,6 @@
 #include <grvl/render/SoftwareCompositor.h>
 #include <grvl/render/SoftwareRasterizer.h>
 #include <grvl/render/SoftwareRasterizerState.h>
-#include <iomanip>
-#include <sstream>
 
 #include <tinyxml2.h>
 
@@ -1091,9 +1089,9 @@ namespace grvl {
     {
 
         auto ftos = [](float value, int precision) -> std::string {
-            std::stringstream stream;
-            stream << std::fixed << std::setprecision(precision) << value;
-            return stream.str();
+            char text[32];
+            snprintf(text, sizeof(text), "%.*f", precision, value);
+            return text;
         };
 
         if(perf.overlay == Performance::NONE) {
