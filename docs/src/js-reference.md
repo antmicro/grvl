@@ -130,6 +130,14 @@ will print `caller`'s ID. There are other common properties such as:
 - `visibility` which determines if a component is visible
 - `interactive` which determines if a component gets touches and pointer events, or lets them through to what is below it.
 
+Labels and buttons, and the components made from them such as `TextInput` and `ListItem`, also have `text` and `font`, the name of a font. Buttons have `icoFont` too:
+
+```javascript
+GetElementById("title").font = "roboto-bold"
+```
+
+An unknown name gives the font *normal*, as in XML.
+
 A color can be a number, or the name of a color of the [palette](xml-reference.md#palette) after an `@`.
 With a name the color follows the palette from then on, with a number it no longer does:
 

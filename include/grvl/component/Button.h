@@ -150,6 +150,9 @@ namespace grvl {
         void SetRippleColor(uint32_t color);
         void SetHoverColor(uint32_t color);
         void SetIcoFont(Font* font);
+        /// Sets the font of the icon by the name that it was added to the Manager with, as the attribute "icoFont".
+        void SetIcoFontName(const char* name);
+        const char* GetIcoFontName() const;
         void SetIcoChar(int32_t textIco);
         void SetImagePosition(int32_t x, int32_t y);
         void SetTextTopOffset(int32_t value);
@@ -188,6 +191,9 @@ namespace grvl {
         void OnHoverChange(bool hovered) override;
 
         void PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder) override;
+
+        GENERATE_DUK_STRING_GETTER(Button, IcoFontName, GetIcoFontName)
+        GENERATE_DUK_STRING_SETTER(Button, IcoFontName, SetIcoFontName)
 
         GENERATE_DUK_UNSIGNED_INT_GETTER(Button, IcoColor, GetIcoColor)
         GENERATE_DUK_COLOR_SETTER(Button, IcoColor, SetIcoColor)

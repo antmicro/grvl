@@ -37,6 +37,7 @@ add_executable(tests
     blocks_touch.cpp
     drag.cpp
     slider_wheel.cpp
+    font_property.cpp
 )
 
 target_link_libraries(tests PRIVATE grvl Catch2::Catch2WithMain)

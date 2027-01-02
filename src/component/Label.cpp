@@ -157,6 +157,16 @@ namespace grvl {
         rastState = nullptr;
     }
 
+    void Label::SetTextFontName(const char* name)
+    {
+        SetTextFont(Manager::GetInstance().GetFontPointer(name));
+    }
+
+    const char* Label::GetTextFontName() const
+    {
+        return Manager::GetInstance().GetFontName(TextFont);
+    }
+
     void Label::SetTextFont(Font* font)
     {
         TextFont = font;
@@ -194,6 +204,7 @@ namespace grvl {
     {
         Component::PopulateJavaScriptObject(jsObjectBuilder);
         jsObjectBuilder.AddProperty("text", Label::JSGetTextWrapper, Label::JSSetTextWrapper);
+        jsObjectBuilder.AddProperty("font", Label::JSGetTextFontNameWrapper, Label::JSSetTextFontNameWrapper);
         jsObjectBuilder.AddProperty("textColor", Label::JSGetTextColorWrapper, Label::JSSetTextColorWrapper);
         jsObjectBuilder.AddProperty("textWidth", Label::JSGetTextWidthWrapper);
         jsObjectBuilder.AddProperty("wrapping", Label::JSGetWrappingWrapper, Label::JSSetWrappingWrapper);

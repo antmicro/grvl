@@ -31,6 +31,16 @@ namespace grvl {
         return new Button(*this);
     }
 
+    void Button::SetIcoFontName(const char* name)
+    {
+        SetIcoFont(Manager::GetInstance().GetFontPointer(name));
+    }
+
+    const char* Button::GetIcoFontName() const
+    {
+        return Manager::GetInstance().GetFontName(IcoFont);
+    }
+
     void Button::SetIcoFont(Font* font)
     {
         IcoFont = font;
@@ -397,6 +407,7 @@ namespace grvl {
         AbstractButton::PopulateJavaScriptObject(jsObjectBuilder);
         jsObjectBuilder.AddProperty("rippleColor", Button::JSGetRippleColorWrapper, Button::JSSetRippleColorWrapper);
         jsObjectBuilder.AddProperty("hoverColor", Button::JSGetHoverColorWrapper, Button::JSSetHoverColorWrapper);
+        jsObjectBuilder.AddProperty("icoFont", Button::JSGetIcoFontNameWrapper, Button::JSSetIcoFontNameWrapper);
         jsObjectBuilder.AddProperty("icoColor", Button::JSGetIcoColorWrapper, Button::JSSetIcoColorWrapper);
         jsObjectBuilder.AddProperty("activeIcoColor", Button::JSGetActiveIcoColorWrapper, Button::JSSetActiveIcoColorWrapper);
         jsObjectBuilder.AddProperty("textColor", Button::JSGetTextColorWrapper, Button::JSSetTextColorWrapper);

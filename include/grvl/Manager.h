@@ -393,6 +393,9 @@ namespace grvl {
         Font* GetDefaultFontFromContainer() const;
         Popup* GetPopupFromContainer(std::string_view id);
         Font* GetFontPointer(const char* fontName) const;
+        /// @return Name that the font was added with, "" if it was not. With more than one name, the first one in
+        /// alphabetical order.
+        const char* GetFontName(const Font* font) const;
 
         // XML
         /// Loads screens from XML file.

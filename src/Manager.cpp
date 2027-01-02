@@ -669,6 +669,17 @@ namespace grvl {
         return NULL;
     }
 
+    const char* Manager::GetFontName(const Font* font) const
+    {
+        const std::string* name = nullptr;
+        for(const auto& [candidate, candidateFont] : FontContainer) {
+            if(candidateFont == font && (name == nullptr || candidate < *name)) {
+                name = &candidate;
+            }
+        }
+        return name ? name->c_str() : "";
+    }
+
     Font* Manager::GetFontPointer(const char* fontName) const
     {
         Font* font = nullptr;

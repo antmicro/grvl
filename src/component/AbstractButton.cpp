@@ -61,6 +61,16 @@ namespace grvl {
         return ButtonFont;
     }
 
+    void AbstractButton::SetTextFontName(const char* name)
+    {
+        SetTextFont(Manager::GetInstance().GetFontPointer(name));
+    }
+
+    const char* AbstractButton::GetTextFontName() const
+    {
+        return Manager::GetInstance().GetFontName(ButtonFont);
+    }
+
     void AbstractButton::SetTextFont(Font* font)
     {
         ButtonFont = font;
@@ -109,6 +119,7 @@ namespace grvl {
     {
         Component::PopulateJavaScriptObject(jsObjectBuilder);
         jsObjectBuilder.AddProperty("text", AbstractButton::JSGetTextWrapper, AbstractButton::JSSetTextWrapper);
+        jsObjectBuilder.AddProperty("font", AbstractButton::JSGetTextFontNameWrapper, AbstractButton::JSSetTextFontNameWrapper);
         jsObjectBuilder.AttachMemberFunction("SetImage", AbstractButton::JSSetImageWrapper, 1);
     }
 

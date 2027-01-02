@@ -44,6 +44,9 @@ namespace grvl {
         void SetText(const char* text);
         void SetImage(const Image& image);
         void SetTextFont(Font* font);
+        /// Sets the font by the name that it was added to the Manager with, as the attribute "font".
+        void SetTextFontName(const char* name);
+        const char* GetTextFontName() const;
 
         void ClearButtonFont();
 
@@ -57,6 +60,9 @@ namespace grvl {
 
         GENERATE_DUK_STRING_GETTER(AbstractButton, Text, GetText)
         GENERATE_DUK_STRING_SETTER(AbstractButton, Text, SetText)
+
+        GENERATE_DUK_STRING_GETTER(AbstractButton, TextFontName, GetTextFontName)
+        GENERATE_DUK_STRING_SETTER(AbstractButton, TextFontName, SetTextFontName)
 
         static duk_ret_t JSSetImageWrapper(duk_context* ctx);
 

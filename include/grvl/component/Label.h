@@ -88,6 +88,9 @@ namespace grvl {
         void SetText(const char* text);
         void SetHorizontalAlignment(HorizontalAlignment alignment);
         void SetTextFont(Font* font);
+        /// Sets the font by the name that it was added to the Manager with, as the attribute "font".
+        void SetTextFontName(const char* name);
+        const char* GetTextFontName() const;
         void SetWrapping(bool wrapping);
         /// Distance between the baselines of lines in pixels, or 0 for twice the height of the font
         void SetLineHeight(int32_t lineHeight);
@@ -116,6 +119,9 @@ namespace grvl {
         GENERATE_DUK_STRING_GETTER(Label, Text, GetText)
         GENERATE_DUK_INT_GETTER(Label, TextWidth, GetTextWidth)
         GENERATE_DUK_STRING_SETTER(Label, Text, SetText)
+
+        GENERATE_DUK_STRING_GETTER(Label, TextFontName, GetTextFontName)
+        GENERATE_DUK_STRING_SETTER(Label, TextFontName, SetTextFontName)
 
         GENERATE_DUK_UNSIGNED_INT_GETTER(Label, TextColor, GetTextColor)
         GENERATE_DUK_COLOR_SETTER(Label, TextColor, SetTextColor)
