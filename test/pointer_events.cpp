@@ -403,3 +403,28 @@ TEST_CASE_METHOD(PointerFixture, "Components that are not interactive let touche
     std::unique_ptr<Component> clone { manager.FindElementInTheActiveScreenById("label")->Clone() };
     REQUIRE(!clone->IsInteractive());
 }
+
+TEST_CASE_METHOD(PointerFixture, "Footer gets touches and pointer events", "[pointer]")
+{
+    Show(R"XML(<footer height="20">
+        <button id="tab" x="10" y="0" width="30" height="20" onClick="Note('click')" onPointerEnter="Note('enter')" onRightClick="Note('right')"/>
+    </footer>
+    <customView id="home">
+        <button id="above" x="10" y="0" width="30" height="80" onClick="Note('click')"/>
+    </customView>)XML");
+
+    manager.ProcessPointerMotion(20, 90);
+    REQUIRE(Log() == "tab:enter ");
+
+    manager.ProcessTouchPoint(true, 20, 90);
+    manager.ProcessTouchPoint(false, 20, 90);
+    REQUIRE(Log() == "tab:click ");
+
+    Click(PointerButton::Right, 20, 90);
+    REQUIRE(Log() == "tab:right ");
+
+    manager.ProcessTouchPoint(false, 20, 70);
+    manager.ProcessTouchPoint(true, 20, 70);
+    manager.ProcessTouchPoint(false, 20, 70);
+    REQUIRE(Log() == "above:click ");
+}

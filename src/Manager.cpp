@@ -1308,6 +1308,10 @@ namespace grvl {
                 TopPanel->ProcessTouch(TouchEvent, 0, 0, 0);
             }
 
+            if(BottomPanel && BottomPanel->IsVisible()) {
+                BottomPanel->ProcessTouch(TouchEvent, 0, height - GetBottomPanelHeight(), 0);
+            }
+
             if(ManagerState == Refreshing) {
                 // Push touch to header
                 if(ActiveScreen && ActiveScreen->GetHeader() && ActiveScreen->GetHeader()->IsVisible()) {
@@ -1403,6 +1407,10 @@ namespace grvl {
         }
 
         if(TopPanel && TopPanel->FindPointerPath(x, y, path)) {
+            return path;
+        }
+
+        if(BottomPanel && BottomPanel->FindPointerPath(x, y - static_cast<int32_t>(height) + GetBottomPanelHeight(), path)) {
             return path;
         }
 
