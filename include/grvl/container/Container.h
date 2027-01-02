@@ -61,11 +61,22 @@ namespace grvl {
         virtual void SetCurrentlySelectedComponent(Component* component);
         virtual void ClearSelection();
 
+        /// Sets whether the container keeps touches and pointer events from what is below it, also where it has no child.
+        ///
+        /// @remark
+        /// By default they go through there, so a container can be used only to group its children. Use it for a menu
+        /// or a dialog over other components. A scroll view always gets the touches of its area.
+        void SetBlocksTouch(bool value) { blocksTouch = value; }
+        bool BlocksTouch() const { return blocksTouch; }
+
         Touch::TouchResponse ProcessTouch(const Touch& tp, int32_t ParentX, int32_t ParentY, int32_t modificator = 0) override;
 
         bool FindPointerPath(int32_t x, int32_t y, std::vector<Component*>& path) override;
 
         void PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder) override;
+        GENERATE_DUK_BOOLEAN_GETTER(Container, BlocksTouch, BlocksTouch)
+        GENERATE_DUK_BOOLEAN_SETTER(Container, BlocksTouch, SetBlocksTouch)
+
         static duk_ret_t JSGetElementByIdWrapper(duk_context* ctx);
         static duk_ret_t JSGetElementByIndexWrapper(duk_context* ctx);
         static duk_ret_t JSHasElementWrapper(duk_context* ctx);
@@ -81,6 +92,7 @@ namespace grvl {
         bool childDropped { false };
 
         bool isSelection { false };
+        bool blocksTouch { false };
 
         virtual void InitFromXML(XmlElement xml) override;
 

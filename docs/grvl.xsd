@@ -403,6 +403,7 @@
         <xs:attribute name="height" type="xs:integer" />
         <xs:attribute name="visible" type="xs:boolean" />
         <xs:attribute name="interactive" type="xs:boolean" />
+        <xs:attribute name="blocksTouch" type="xs:boolean" />
         <xs:attribute name="backgroundColor" type="colorType" />
         <xs:attribute name="activeBackgroundColor" type="colorType" />
         <xs:attribute name="foregroundColor" type="colorType" />

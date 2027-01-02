@@ -136,6 +136,8 @@ Each component has the following attributes:
 
 Containers can also be specified as `selection`, which makes it a single-choice container, meaning that only one child component can be active and will remain active until another component from that container is activated.
 
+Where a container has no child, touches and pointer events go through it to what is below. With `blocksTouch="true"` it keeps them, for example for a menu or a dialog over other components. From JavaScript it is the property `blocksTouch`. Scroll views, such as `ListView`, always get the touches of their area.
+
 ### Content of a button
 
 A `Button` has one text and one image. For more, put other components on top of it.

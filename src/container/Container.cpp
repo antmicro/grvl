@@ -43,6 +43,7 @@ namespace grvl {
         , lastActiveChild(NULL)
         , childDropped(false)
         , isSelection { other.isSelection }
+        , blocksTouch { other.blocksTouch }
     {
         ID = ID.append(std::to_string(uniqueID));
         copyComponents(other.Elements);
@@ -57,6 +58,7 @@ namespace grvl {
             BackgroundImage = Obj.BackgroundImage;
             lastActiveChild = Obj.lastActiveChild;
             isSelection = Obj.isSelection;
+            blocksTouch = Obj.blocksTouch;
             deleteContainerComponents();
             copyComponents(Obj.Elements);
         }
@@ -235,6 +237,7 @@ namespace grvl {
     {
         Component::InitFromXML(xml);
         SetAsSelection(xml.Attribute("selection").ElseStyle().Parse<bool>().GetOr(false));
+        SetBlocksTouch(xml.Attribute("blocksTouch").ElseStyle().Parse<bool>().GetOr(false));
     }
 
     Touch::TouchResponse Container::ProcessTouch(const Touch& tp, int32_t ParentX, int32_t ParentY, int32_t modificator)
@@ -244,13 +247,21 @@ namespace grvl {
             touchActive = false;
             childDropped = false;
 
-            if(IsTouchPointInObject(tp.GetCurrentX() - ParentX, tp.GetCurrentY() - ParentY)) { // Container selected
+            const int32_t x = tp.GetCurrentX() - ParentX;
+            const int32_t y = tp.GetCurrentY() - ParentY;
+            // IsTouchPointInObject() leaves out the first row and column
+            if(IsTouchPointInObject(x, y) || (blocksTouch && IsUnderPointer(x, y))) { // Container selected
                 for(int32_t i = Elements.size() - 1; i >= 0; i--) {
                     if(Elements[i]->IsVisible() && Touch::TouchHandled == Elements[i]->ProcessTouch(tp, ParentX + X, ParentY + Y, modificator)) { // Trigger onPress
                         SetCurrentlySelectedComponent(Elements[i]);
                         touchActive = true;
                         break;
                     }
+                }
+
+                if(!touchActive && blocksTouch) {
+                    touchActive = true;
+                    lastActiveChild = nullptr;
                 }
             } else {
                 return Touch::TouchNotApplicable;
@@ -286,7 +297,7 @@ namespace grvl {
             return false;
         }
         path.push_back(this);
-        if(FindPointerPathInChildren(x - X, y - Y, path) || HasPointerEvents()) {
+        if(FindPointerPathInChildren(x - X, y - Y, path) || HasPointerEvents() || blocksTouch) {
             return true;
         }
         path.pop_back();
@@ -307,6 +318,7 @@ namespace grvl {
     void Container::PopulateJavaScriptObject(JSObjectBuilder& jsObjectBuilder)
     {
         Component::PopulateJavaScriptObject(jsObjectBuilder);
+        jsObjectBuilder.AddProperty("blocksTouch", Container::JSGetBlocksTouchWrapper, Container::JSSetBlocksTouchWrapper);
         jsObjectBuilder.AttachMemberFunction("GetElementById", Container::JSGetElementByIdWrapper, 1);
         jsObjectBuilder.AttachMemberFunction("GetElementByIndex", Container::JSGetElementByIndexWrapper, 1);
         jsObjectBuilder.AttachMemberFunction("HasElement", Container::JSHasElementWrapper, 1);

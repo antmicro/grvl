@@ -34,6 +34,7 @@ add_executable(tests
     ripple.cpp
     border.cpp
     move.cpp
+    blocks_touch.cpp
 )
 
 target_link_libraries(tests PRIVATE grvl Catch2::Catch2WithMain)
