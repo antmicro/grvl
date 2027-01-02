@@ -216,6 +216,7 @@
                     <xs:attribute name="endAngle" type="xs:integer" />
                     <xs:attribute name="radius" type="xs:integer" />
                     <xs:attribute name="thickness" type="xs:integer" />
+                    <xs:attribute name="roundedEnds" type="xs:boolean" />
                     <xs:attribute name="staticGradient" type="xs:boolean" />
                     <xs:attribute name="transitionTime" type="xs:unsignedInt" />
                 </xs:extension>

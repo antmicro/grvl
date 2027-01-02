@@ -36,6 +36,7 @@ namespace grvl {
     /// * endAngle                - angle at which the ring ends in degrees (default: 360)
     /// * radius                  - outer rim of the ring radius in pixels (default: 0)
     /// * thickness               - ring thickness in pixels (default: 0)
+    /// * roundedEnds             - indicates if the ends of the ring and of the progress are round (default: false)
     /// * staticGradient          - indicates if static gradient method should be used instead of proportional one
     ///                             (default: true)
     /// * startColor              - gradient color at the beginning of the ring in ARGB8888 format
@@ -74,6 +75,7 @@ namespace grvl {
         void SetEndAngle(float angle);
         void SetRadius(int32_t radius);
         void SetThickness(int32_t thickness);
+        void SetRoundedEnds(bool rounded);
         void SetColors(uint32_t start, uint32_t end);
         void SetColor(uint32_t color);
 
@@ -98,6 +100,7 @@ namespace grvl {
         uint32_t& StartColor;
         uint32_t EndColor;
         bool StaticGradient;
+        bool RoundedEnds { false };
 
     protected:
         void CollectColorProperties(std::vector<ColorProperty>& properties) const override;

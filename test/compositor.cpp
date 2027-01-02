@@ -15,6 +15,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "helpers.h"
 
@@ -205,6 +206,43 @@ TEST_CASE("Circle progress bar uses the upper-left corner as its position", "[co
     REQUIRE((ReadPixel(compositor, Format::XRGB8888, width, 25, 22) & 0x00FFFFFF) == 0x00FFFFFF);
     REQUIRE((ReadPixel(compositor, Format::XRGB8888, width, 29, 22) & 0x00FFFFFF) == 0x0000FF00);
     REQUIRE((ReadPixel(compositor, Format::XRGB8888, width, 21, 22) & 0x00FFFFFF) == 0x000000FF);
+}
+
+TEST_CASE("Circle progress bar draws the parts of its ring", "[compositor]")
+{
+    CompositorEnvironment environment;
+    constexpr int size = 60;
+    constexpr uint32_t green = 0xFF00FF00;
+    constexpr uint32_t blue = 0xFF0000FF;
+    SoftwareCompositor compositor(size, size, Format::ARGB8888);
+
+    // from the lower left over the top to the lower right, the middle of the ring is 25 pixels from the center
+    CircleProgressBar bar(0, 0, 30, 10, 225, 135);
+    bar.SetSize(size, size);
+    bar.SetColor(green);
+    bar.SetBackgroundColor(blue);
+    bar.SetProgressValue(50);
+    bar.SetRoundedEnds(GENERATE(false, true));
+
+    auto background = compositor.CreateState(0, 0, size, size, 0xFFFFFFFFu);
+    compositor.Enqueue(*background);
+    bar.Draw(compositor, 0, 0);
+    compositor.WaitForQueue();
+
+    const auto pixel = [&](int x, int y) { return ReadPixel(compositor, Format::ARGB8888, size, x, y); };
+    REQUIRE(pixel(5, 30) == green);
+    REQUIRE(pixel(20, 7) == green);
+    REQUIRE(pixel(40, 7) == blue);
+    REQUIRE(pixel(55, 30) == blue);
+    REQUIRE(pixel(30, 55) == 0xFFFFFFFF);
+    REQUIRE(pixel(30, 30) == 0xFFFFFFFF);
+
+    // The inner edge is smooth: besides the colors of the parts there are mixed ones
+    int mixed = 0;
+    for(int x = 0; x < size; ++x) {
+        mixed += pixel(x, 15) != green && pixel(x, 15) != blue && pixel(x, 15) != 0xFFFFFFFF;
+    }
+    REQUIRE(mixed > 0);
 }
 
 TEST_CASE("Antialiased edges drawn on a transparent state keep their color", "[compositor]")

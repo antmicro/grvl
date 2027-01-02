@@ -384,6 +384,7 @@ A `SwitchButton` with an indicator has neither:
 * endAngle
 * radius
 * thickness
+* roundedEnds - makes the ends of the ring and of the progress round. Defaults to false
 * staticGradient
 * transitionTime
 

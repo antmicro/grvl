@@ -18,6 +18,10 @@
 #include <grvl/Manager.h>
 #include <grvl/component/CircleProgressBar.h>
 #include <grvl/grvl.h>
+#include <grvl/impl/RoundRect.h>
+
+#include <algorithm>
+#include <cmath>
 
 namespace grvl {
 
@@ -41,10 +45,44 @@ namespace grvl {
             result->UseProportionalGradient();
         }
 
+        result->SetRoundedEnds(xml.Attribute("roundedEnds").ElseStyle().Parse<bool>().GetOr(false));
         result->SetTransitionTime(xml.Attribute("transitionTime").ElseStyle().Parse<uint32_t>().GetOr(0));
 
         return result;
     }
+
+    static float ToDegrees(float radians)
+    {
+        return radians * 180.0f / 3.14159265f;
+    }
+
+    /// Part of a ring around (0, 0), from the top clockwise. Angles are in degrees.
+    struct Arc {
+        float radius; // of the middle of the ring
+        float thickness;
+        float length;
+        bool rounded;
+
+        /// Distance of a point from the edge, negative inside.
+        float Distance(float distance, float angle) const
+        {
+            static constexpr float radians = 3.14159265f / 180.0f;
+            const float side = std::fabs(distance - radius) - thickness / 2;
+            if(length >= 360.0f) {
+                return side;
+            }
+            // from the closer end, along the ring
+            const float outside = angle > length ? std::min(angle - length, 360.0f - angle) : -std::min(angle, length - angle);
+            if(!rounded) {
+                return std::max(side, outside * radians * distance);
+            }
+            if(outside <= 0) {
+                return side;
+            }
+            // from the circle around that end
+            return std::sqrt(distance * distance + radius * radius - 2 * distance * radius * std::cos(outside * radians)) - thickness / 2;
+        }
+    };
 
     void CircleProgressBar::Redraw(Painter& rasterizer, int32_t x, int32_t y)
     {
@@ -54,45 +92,42 @@ namespace grvl {
 
         const float progress = ProgressValue.Get();
 
-        int middleAngle = (EndAngle - StartAngle);
         static constexpr auto progressFull = 100;
-        middleAngle = StartAngle + (float)middleAngle * (progress / progressFull);
 
-        uint32_t endColor = 0;
+        const uint32_t endColor = StaticGradient ? Painter::InterpolateColors(StartColor, EndColor, progress / progressFull) : EndColor;
 
-        if(StaticGradient) {
-            static constexpr auto alpha = 0xFF000000;
-            static constexpr auto red = 0x00FF0000;
-            static constexpr auto green = 0x0000FF00;
-            static constexpr auto blue = 0x000000FF;
-            // NOLINTBEGIN
-            float alphaEnd = (float)(((int32_t)(EndColor & alpha) >> 24) - ((int32_t)(StartColor & alpha) >> 24))
-                    * (progress / progressFull)
-                + ((int32_t)(StartColor & alpha) >> 24);
-            float redEnd = (float)(((int32_t)(EndColor & red) >> 16) - ((int32_t)(StartColor & red) >> 16))
-                    * (progress / progressFull)
-                + ((int32_t)(StartColor & red) >> 16);
-            float greenEnd = (float)(((int32_t)(EndColor & green) >> 8) - ((int32_t)(StartColor & green) >> 8))
-                    * (progress / progressFull)
-                + ((int32_t)(StartColor & green) >> 8);
-            float blueEnd = (float)(((int32_t)(EndColor & blue) >> 0) - ((int32_t)(StartColor & blue) >> 0))
-                    * (progress / progressFull)
-                + ((int32_t)(StartColor & blue) >> 0);
+        const float length = ConstrainAngle(EndAngle - StartAngle);
+        // the round ends are within the length
+        const float middle = Radius - Thickness / 2.0f;
+        const float cap = RoundedEnds && length < 360.0f && middle > 0 ? ToDegrees(Thickness / 2.0f / middle) : 0;
+        const Arc track { middle, static_cast<float>(Thickness), std::max(length - 2 * cap, 0.0f), RoundedEnds };
+        const Arc bar { middle, static_cast<float>(Thickness), track.length * progress / progressFull, RoundedEnds };
+        const float centerX = x + Width / 2;
+        const float centerY = y + Height / 2;
 
-            endColor = (uint32_t)(alphaEnd) << 24 | (uint32_t)(redEnd) << 16 | (uint32_t)(greenEnd) << 8
-                | (uint32_t)(blueEnd);
-            // NOLINTEND
-        } else {
-            endColor = EndColor;
-        }
+        ShadePixels(rasterizer, x + Width, y + Height, [&](int32_t pixelX, int32_t pixelY) -> uint32_t {
+            const float offsetX = pixelX + 0.5f - centerX;
+            const float offsetY = pixelY + 0.5f - centerY;
+            const float distance = std::hypot(offsetX, offsetY);
+            if(std::fabs(distance - middle) > Thickness / 2.0f + 1.0f) {
+                return 0;
+            }
 
-        const int32_t centerX = x + Width / 2;
-        const int32_t centerY = y + Height / 2;
+            const float angle = ConstrainAngle(ToDegrees(std::atan2(offsetX, -offsetY)) - StartAngle - cap);
+            const auto coverage = [&](const Arc& arc) { return std::clamp(0.5f - arc.Distance(distance, angle), 0.0f, 1.0f); };
+            const float barCoverage = progress > 0 ? coverage(bar) : 0.0f;
+            const float trackCoverage = IsColorTransparent(BackgroundColor) ? 0.0f : coverage(track);
+            const float covered = std::max(barCoverage, trackCoverage);
+            if(covered <= 0) {
+                return 0;
+            }
 
-        rasterizer.DrawArc(centerX, centerY, Radius, StartAngle, middleAngle, Thickness, StartColor, endColor);
-        if(BackgroundColor) { // Do not draw when background is transparent
-            rasterizer.DrawArc(centerX, centerY, Radius, middleAngle, EndAngle, Thickness, BackgroundColor, BackgroundColor);
-        }
+            // in the round end before the start the angle is almost 360
+            const float position = bar.length > 0 && angle <= (bar.length + 360.0f) / 2 ? std::min(angle / bar.length, 1.0f) : 0.0f;
+            const uint32_t barColor = StartColor == endColor ? endColor : Painter::InterpolateColors(StartColor, endColor, position);
+            const uint32_t color = trackCoverage > 0 ? Painter::InterpolateColors(BackgroundColor, barColor, barCoverage / covered) : barColor;
+            return MultiplyAlpha(color, covered);
+        });
 
         DrawBorderIfNecessary(rasterizer, x, y, Width, Height);
     }
@@ -128,6 +163,12 @@ namespace grvl {
     void CircleProgressBar::SetThickness(int32_t thickness)
     {
         Thickness = thickness;
+        InvalidateState();
+    }
+
+    void CircleProgressBar::SetRoundedEnds(bool rounded)
+    {
+        RoundedEnds = rounded;
         InvalidateState();
     }
 
