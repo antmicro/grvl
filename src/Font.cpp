@@ -295,11 +295,16 @@ namespace grvl {
      */
 
     TrueTypeFont::TrueTypeFont(const std::shared_ptr<const TrueTypeData>& data, int size)
+        : TrueTypeFont(data, static_cast<float>(size), FontSizeUnit::LineHeight)
+    {
+    }
+
+    TrueTypeFont::TrueTypeFont(const std::shared_ptr<const TrueTypeData>& data, float size, FontSizeUnit unit)
     {
         ttf = data;
         int ascent, descent, gap;
 
-        this->scale = stbtt_ScaleForPixelHeight(ttf->info(), size);
+        this->scale = unit == FontSizeUnit::Em ? stbtt_ScaleForMappingEmToPixels(ttf->info(), size) : stbtt_ScaleForPixelHeight(ttf->info(), size);
         stbtt_GetFontVMetrics(ttf->info(), &ascent, &descent, &gap);
 
         this->height = round((ascent + descent + gap) * scale);

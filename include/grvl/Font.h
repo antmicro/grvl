@@ -117,6 +117,14 @@ namespace grvl {
         ::stbtt_fontinfo* m_info;
     };
 
+    /// What the size of a TrueTypeFont measures
+    enum class FontSizeUnit {
+        /// Ascent and descent of the font together. The same size gives letters of other sizes in other fonts.
+        LineHeight,
+        /// The em square, as in CSS and most design tools ("14px")
+        Em,
+    };
+
     /// Class for loading of .TTF fonts.
     ///
     /// This class will holds the whole file in memory but only load (and rasterize) specific
@@ -127,7 +135,11 @@ namespace grvl {
     class TrueTypeFont : public Font {
     public:
         /// The given TrueTypeData must be valid for the entire lifetime of TrueTypeFont
+        /// The size is that of the ascent and the descent together, in pixels.
         TrueTypeFont(const std::shared_ptr<const TrueTypeData>& data, int size);
+
+        /// Size in pixels of the given unit, can be fractional.
+        TrueTypeFont(const std::shared_ptr<const TrueTypeData>& data, float size, FontSizeUnit unit);
 
         /// Preload an inclusive range of codepoints
         int Preload(uint32_t start, uint32_t end);

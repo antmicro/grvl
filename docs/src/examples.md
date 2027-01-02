@@ -140,7 +140,12 @@ displayManager->AddImageContentToContainer("my_image", new ImageContent(path_to_
 // using True Type Fonts
 auto data = std::make_shared<grvl::TrueTypeData>(path_to_font);
 displayManager->AddFontToFontContainer("my_font_ttf", new TrueTypeFont(data, 18));
+
+// 14px as in CSS
+displayManager->AddFontToFontContainer("my_font_ttf_14px", new TrueTypeFont(data, 14, FontSizeUnit::Em));
 ```
+
+The size of a `TrueTypeFont` is by default that of its ascent and descent together, so letters are smaller than in CSS and design tools, which give the size of the em. Use `FontSizeUnit::Em` for the latter, or `--em-size` in place of `--size` in `gbf`.
 
 ## Default fonts
 

@@ -62,7 +62,8 @@ struct Range {
 struct Config {
     const char* ttf_path = nullptr;
     const char* gbf_path = "./out.gbf";
-    int font_size = -1;
+    float font_size = -1;
+    grvl::FontSizeUnit font_size_unit = grvl::FontSizeUnit::LineHeight;
     bool help = false;
     bool invalid = false;
 
@@ -172,6 +173,13 @@ static void ParseNext(Config& cfg, Args& args)
 
         if(args.IfNext("--size") && args.HasNext()) {
             cfg.font_size = atoi(args.Next());
+            cfg.font_size_unit = grvl::FontSizeUnit::LineHeight;
+            continue;
+        }
+
+        if(args.IfNext("--em-size") && args.HasNext()) {
+            cfg.font_size = strtof(args.Next(), nullptr);
+            cfg.font_size_unit = grvl::FontSizeUnit::Em;
             continue;
         }
 
@@ -203,7 +211,7 @@ static void ParseNext(Config& cfg, Args& args)
     // check required arguments
     if(cfg.ttf_path == nullptr)
         cfg.invalid = true;
-    if(cfg.font_size == -1)
+    if(!(cfg.font_size > 0))
         cfg.invalid = true;
 }
 
@@ -222,7 +230,8 @@ int main(int argc, const char* argv[])
 
         printf("\nRequired options:\n");
         printf("  --ttf <path>     : Source TTF file path\n");
-        printf("  --size <size>    : Size of the baked font\n");
+        printf("  --size <size>    : Size of the baked font, its ascent and descent together\n");
+        printf("  --em-size <size> : Use instead of '--size' to give the size of the em, can be fractional\n");
 
         printf("\nOther options:\n");
         printf("  --help           : Print this help page and exit\n");
@@ -263,7 +272,7 @@ int main(int argc, const char* argv[])
     }
 
     auto data = std::make_shared<grvl::TrueTypeData>(cfg.ttf_path);
-    grvl::TrueTypeFont ttf { data, cfg.font_size };
+    grvl::TrueTypeFont ttf { data, cfg.font_size, cfg.font_size_unit };
 
     grvl::Log(grvl::INFO, "Rasterizing...");
 

@@ -35,4 +35,5 @@ add_executable(tests
 target_link_libraries(tests PRIVATE grvl Catch2::Catch2WithMain)
 
 target_compile_definitions(tests PRIVATE
+    "GRVL_TEST_TTF=\"${CMAKE_CURRENT_SOURCE_DIR}/../samples/greeter/romfs/fonts/inter-regular.ttf\""
     "GRVL_TEST_FONT=\"${CMAKE_CURRENT_SOURCE_DIR}/../samples/empty/romfs/fonts/mona16.gbf\"")

@@ -22,6 +22,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 using namespace grvl;
@@ -73,4 +74,27 @@ TEST_CASE("Kerning is between neighbors only", "[font]")
     // the space parts the pair
     CHECK(font.GetWidth("A B") == 30);
     CHECK(DrawnColumns(font, "A B") == std::vector<int> { 0, 20 });
+}
+
+TEST_CASE("Size of a TrueType font", "[font]")
+{
+    gui_callbacks_t callbacks {};
+    grvl::grvl::Init(&callbacks);
+
+    // Inter: em 2048, ascent 1984, descent 494, H is 1490 high and 1522 wide with its margins
+    const auto data = std::make_shared<TrueTypeData>(GRVL_TEST_TTF);
+
+    TrueTypeFont em { data, 100, FontSizeUnit::Em };
+    CHECK(em.GetGlyph('H').height == 73);
+    CHECK(em.GetCharWidth('H') == 74);
+
+    TrueTypeFont line { data, 100 };
+    CHECK(line.GetGlyph('H').height == 61);
+
+    TrueTypeFont same { data, 100, FontSizeUnit::LineHeight };
+    CHECK(same.GetGlyph('H').height == line.GetGlyph('H').height);
+    CHECK(same.GetFontHeight() == line.GetFontHeight());
+
+    TrueTypeFont fraction { data, 100.9f, FontSizeUnit::Em };
+    CHECK(fraction.GetGlyph('H').height == 74);
 }
